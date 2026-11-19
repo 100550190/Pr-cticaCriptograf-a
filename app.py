@@ -32,7 +32,7 @@ def validate_name(name):
 @app.route("/", methods=["GET"])
 def index():
     print("[index] GET / -> mostrando formulario")
-    return render_template("index.html")
+    return render_template("template.html")
 
 
 @app.route("/", methods=["POST"])
