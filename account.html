@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#e9edf4;--card:#fff;--ink:#101a33;--mute:#5a6580;--line:#cdd5e3;--accent:#2a4fff;--ok:#16794f;--err:#b8322a;--r:14px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:420px}
+h1{font-size:2rem;line-height:1.1;margin:0 0 6px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--paper);padding:4px;border-radius:10px;margin-bottom:24px}
+.tabs button{border:0;background:none;padding:9px;border-radius:7px;font:inherit;font-weight:500;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(16,26,51,.15)}
+label{display:block;font-weight:500;margin:0 0 6px}
+.field{margin-bottom:18px}
+input,select{font:inherit;color:inherit;width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+input:focus,select:focus,button:focus-visible{outline:3px solid rgba(42,79,255,.3);outline-offset:1px;border-color:var(--accent)}
+.phone{display:grid;grid-template-columns:96px 1fr;gap:8px}
+.pw{position:relative}
+.pw input{padding-right:84px}
+.pw button{position:absolute;right:6px;top:6px;bottom:6px;border:0;background:none;color:var(--accent);font:inherit;font-weight:500;cursor:pointer;padding:0 10px}
+.rules{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:.85rem;color:var(--mute)}
+.rules li::before{content:"○ ";}
+.rules li.ok{color:var(--ok)}
+.rules li.ok::before{content:"● ";}
+.btn{width:100%;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:700;padding:13px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.link{background:none;border:0;color:var(--accent);font:inherit;font-weight:500;cursor:pointer;padding:0}
+.link:disabled{color:var(--mute);cursor:default}
+.msg{min-height:1.4em;margin:0 0 12px;font-size:.92rem;color:var(--err)}
+.msg.info{color:var(--ok)}
+.code{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:8px 0 18px}
+.code input{text-align:center;font-size:1.6rem;font-weight:700;padding:12px 0;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:.92rem;color:var(--mute)}
+.hide{display:none!important}
+.done{text-align:center;padding:8px 0}
+.done b{display:block;font-size:1.3rem;margin-bottom:4px}
+@media (prefers-reduced-motion:no-preference){.code input:focus{transform:translateY(-2px);transition:transform .12s}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Crea tu cuenta</h1>
+  <p class="sub" id="sub">Entrarás siempre con un código que te enviamos al móvil.</p>
+
+  <div class="card">
+    <!-- Paso 1: registro / login -->
+    <section id="step-form">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-register" aria-selected="true">Crear cuenta</button>
+        <button role="tab" id="tab-login" aria-selected="false">Iniciar sesión</button>
+      </div>
+
+      <form id="form" novalidate>
+        <div class="field" id="f-name">
+          <label for="name">Nombre</label>
+          <input id="name" autocomplete="name" maxlength="80">
+        </div>
+
+        <div class="field">
+          <label for="phone">Número de móvil</label>
+          <div class="phone">
+            <select id="prefix" aria-label="Prefijo del país">
+              <option value="+34">+34 ES</option><option value="+351">+351 PT</option>
+              <option value="+33">+33 FR</option><option value="+44">+44 UK</option>
+              <option value="+49">+49 DE</option><option value="+39">+39 IT</option>
+              <option value="+52">+52 MX</option><option value="+54">+54 AR</option>
+              <option value="+56">+56 CL</option><option value="+57">+57 CO</option>
+              <option value="+51">+51 PE</option><option value="+1">+1 US</option>
+            </select>
+            <input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="612 345 678">
+          </div>
+        </div>
+
+        <div class="field" id="f-pass">
+          <label for="password">Contraseña</label>
+          <div class="pw">
+            <input id="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="rules">
+            <button type="button" id="toggle" aria-pressed="false">Mostrar</button>
+          </div>
+          <ul class="rules" id="rules">
+            <li data-r="len">12 caracteres o más</li>
+            <li data-r="lower">Una minúscula</li>
+            <li data-r="upper">Una mayúscula</li>
+            <li data-r="num">Un número</li>
+            <li data-r="sym">Un símbolo</li>
+            <li data-r="pers">Sin tu nombre ni móvil</li>
+          </ul>
+        </div>
+
+        <p class="msg" id="msg-form" role="alert" aria-live="polite"></p>
+        <button class="btn" id="submit" type="submit">Crear cuenta</button>
+      </form>
+    </section>
+
+    <!-- Paso 2: código SMS -->
+    <section id="step-code" class="hide">
+      <p style="margin:0 0 4px">Código enviado a <b id="sent-to"></b></p>
+      <div class="code" id="code" role="group" aria-label="Código de 6 dígitos"></div>
+      <p class="msg" id="msg-code" role="alert" aria-live="polite"></p>
+      <button class="btn" id="verify" type="button" disabled>Verificar código</button>
+      <div class="row">
+        <button class="link" id="back" type="button">Cambiar número</button>
+        <button class="link" id="resend" type="button" disabled>Reenviar código</button>
+      </div>
+    </section>
+
+    <!-- Paso 3: hecho -->
+    <section id="step-done" class="hide done">
+      <b>Sesión iniciada</b>
+      <span style="color:var(--mute)">Te llevamos a la aplicación…</span>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ============ Configuración ============ */
+const API = '/api/auth';          // Blueprint de Flask
+const REDIRECT = '/';             // Destino tras iniciar sesión
+const MOCK = false;               // true = simula el backend (código 123456) para probar solo el frontend
+const CODE_LEN = 6, RESEND_SECS = 30;
+
+/* ============ Utilidades ============ */
+const $ = id => document.getElementById(id);
+const state = { mode: 'register', phone: '' };
+
+async function api(path, body) {
+  if (MOCK) {
+    await new Promise(r => setTimeout(r, 400));
+    if (path === '/verify' && body.code !== '123456') throw { status: 400, message: 'El código no es correcto.' };
+    return { ok: true };
+  }
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+      body: JSON.stringify(body)
+    });
+  } catch { throw { status: 0, message: 'Sin conexión. Revisa tu red e inténtalo de nuevo.' }; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const wait = res.headers.get('Retry-After');
+    const msg = res.status === 429
+      ? `Demasiados intentos.${wait ? ` Espera ${wait} s.` : ' Espera un momento.'}`
+      : data.error || 'Algo salió mal. Inténtalo de nuevo.';
+    throw { status: res.status, message: msg, fields: data.fields };
+  }
+  return data;
+}
+// Token CSRF: el backend lo puede dejar en <meta name="csrf-token"> o en una cookie legible
+function csrf() {
+  const m = document.querySelector('meta[name="csrf-token"]');
+  return m ? m.content : (document.cookie.match(/(?:^|; )csrf_token=([^;]+)/) || [])[1] || '';
+}
+function e164() {
+  const digits = $('phone').value.replace(/[\s().-]/g, '').replace(/^0+/, '');
+  return $('prefix').value + digits;
+}
+const validPhone = p => /^\+[1-9]\d{7,14}$/.test(p);
+
+/* ============ Política de contraseña (el servidor debe repetirla) ============ */
+function checkPassword(pw) {
+  const name = $('name').value.trim().toLowerCase();
+  const digits = $('phone').value.replace(/\D/g, '');
+  const low = pw.toLowerCase();
+  const personal = (name.length >= 3 && low.includes(name)) || (digits.length >= 6 && pw.includes(digits));
+  return {
+    len: pw.length >= 12, lower: /[a-z]/.test(pw), upper: /[A-Z]/.test(pw),
+    num: /\d/.test(pw), sym: /[^A-Za-z0-9]/.test(pw), pers: pw.length > 0 && !personal
+  };
+}
+function renderRules() {
+  const r = checkPassword($('password').value);
+  document.querySelectorAll('#rules li').forEach(li => li.classList.toggle('ok', r[li.dataset.r]));
+  return Object.values(r).every(Boolean);
+}
+
+/* ============ Modo registro / login ============ */
+function setMode(mode) {
+  state.mode = mode;
+  const reg = mode === 'register';
+  $('tab-register').setAttribute('aria-selected', reg);
+  $('tab-login').setAttribute('aria-selected', !reg);
+  $('f-name').classList.toggle('hide', !reg);
+  $('f-pass').classList.toggle('hide', !reg);
+  $('submit').textContent = reg ? 'Crear cuenta' : 'Enviar código';
+  $('title').textContent = reg ? 'Crea tu cuenta' : 'Bienvenido de nuevo';
+  $('sub').textContent = reg
+    ? 'Entrarás siempre con un código que te enviamos al móvil.'
+    : 'Te enviaremos un código por SMS para entrar.';
+  $('msg-form').textContent = '';
+}
+$('tab-register').onclick = () => setMode('register');
+$('tab-login').onclick = () => setMode('login');
+$('password').addEventListener('input', renderRules);
+$('name').addEventListener('input', renderRules);
+$('phone').addEventListener('input', renderRules);
+$('toggle').onclick = () => {
+  const show = $('password').type === 'password';
+  $('password').type = show ? 'text' : 'password';
+  $('toggle').textContent = show ? 'Ocultar' : 'Mostrar';
+  $('toggle').setAttribute('aria-pressed', show);
+};
+
+/* ============ Envío del formulario ============ */
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('msg-form'); msg.className = 'msg'; msg.textContent = '';
+  const phone = e164();
+  if (!validPhone(phone)) { msg.textContent = 'Revisa el número de móvil.'; $('phone').focus(); return; }
+
+  const reg = state.mode === 'register';
+  const name = $('name').value.trim();
+  if (reg) {
+    if (name.length < 2) { msg.textContent = 'Escribe tu nombre.'; $('name').focus(); return; }
+    if (!renderRules()) { msg.textContent = 'La contraseña aún no cumple todos los requisitos.'; $('password').focus(); return; }
+  }
+  $('submit').disabled = true;
+  try {
+    await api(reg ? '/register' : '/login/request',
+      reg ? { name, phone, password: $('password').value } : { phone });
+    state.phone = phone;
+    showCodeStep();
+  } catch (err) {
+    msg.textContent = err.message;
+  } finally { $('submit').disabled = false; }
+});
+
+/* ============ Paso del código ============ */
+const boxes = [];
+for (let i = 0; i < CODE_LEN; i++) {
+  const b = document.createElement('input');
+  b.inputMode = 'numeric'; b.maxLength = 1; b.setAttribute('aria-label', `Dígito ${i + 1}`);
+  if (i === 0) b.autocomplete = 'one-time-code';
+  b.addEventListener('input', () => {
+    b.value = b.value.replace(/\D/g, '');
+    if (b.value && i < CODE_LEN - 1) boxes[i + 1].focus();
+    updateVerify();
+  });
+  b.addEventListener('keydown', ev => {
+    if (ev.key === 'Backspace' && !b.value && i > 0) boxes[i - 1].focus();
+    if (ev.key === 'Enter' && !$('verify').disabled) $('verify').click();
+  });
+  b.addEventListener('paste', ev => {
+    const t = (ev.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, CODE_LEN);
+    if (!t) return;
+    ev.preventDefault();
+    [...t].forEach((c, k) => boxes[k].value = c);
+    boxes[Math.min(t.length, CODE_LEN - 1)].focus();
+    updateVerify();
+  });
+  boxes.push(b); $('code').appendChild(b);
+}
+const codeValue = () => boxes.map(b => b.value).join('');
+function updateVerify() { $('verify').disabled = codeValue().length !== CODE_LEN; }
+
+let timer;
+function startCooldown() {
+  let s = RESEND_SECS;
+  clearInterval(timer);
+  $('resend').disabled = true;
+  const tick = () => { $('resend').textContent = s > 0 ? `Reenviar en ${s} s` : 'Reenviar código'; $('resend').disabled = s > 0; };
+  tick();
+  timer = setInterval(() => { s--; tick(); if (s <= 0) clearInterval(timer); }, 1000);
+}
+function showCodeStep() {
+  $('step-form').classList.add('hide');
+  $('step-code').classList.remove('hide');
+  $('sent-to').textContent = state.phone;
+  $('title').textContent = 'Introduce el código';
+  $('sub').textContent = 'Llega por SMS en unos segundos. Caduca a los 5 minutos.';
+  boxes.forEach(b => b.value = ''); updateVerify();
+  $('msg-code').textContent = '';
+  boxes[0].focus();
+  startCooldown();
+}
+$('back').onclick = () => {
+  clearInterval(timer);
+  $('step-code').classList.add('hide');
+  $('step-form').classList.remove('hide');
+  setMode(state.mode);
+};
+$('resend').onclick = async () => {
+  const msg = $('msg-code'); msg.className = 'msg';
+  try {
+    await api('/login/request', { phone: state.phone });
+    msg.className = 'msg info'; msg.textContent = 'Te hemos enviado un código nuevo.';
+    startCooldown();
+  } catch (err) { msg.textContent = err.message; }
+};
+$('verify').onclick = async () => {
+  const msg = $('msg-code'); msg.className = 'msg'; msg.textContent = '';
+  $('verify').disabled = true;
+  try {
+    await api('/verify', { phone: state.phone, code: codeValue(), purpose: state.mode });
+    $('step-code').classList.add('hide');
+    $('step-done').classList.remove('hide');
+    $('title').textContent = '¡Listo!'; $('sub').textContent = '';
+    if (!MOCK) setTimeout(() => location.assign(REDIRECT), 600);
+  } catch (err) {
+    msg.textContent = err.message;
+    boxes.forEach(b => b.value = ''); boxes[0].focus();
+  }
+};
+
+setMode('register');
+</script>
+</body>
+</html>
