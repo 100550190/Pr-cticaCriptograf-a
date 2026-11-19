@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in</title>
+  <link rel="stylesheet" href="styles/style.css">
+</head>
+<body>
+
+  <main class="container">
+    <h1 class="title">Sign in</h1>
+
+    <form class="form" method="post">
+
+      <div class="field">
+        <label class="label" for="phone">Phone number</label>
+        <input
+          class="input"
+          id="phone"
+          name="phone"
+          type="tel"
+          placeholder="+34600123456"
+          autocomplete="tel"
+          inputmode="tel"
+          required
+          minlength="8"
+          maxlength="16"
+          pattern="\+[1-9][0-9]{7,14}"
+          title="Country prefix and digits only, no spaces. Example: +34600123456">
+        <p class="hint">Country prefix included, 8 to 15 digits, no spaces.</p>
+      </div>
+
+      <div class="field">
+        <label class="label" for="password">Password</label>
+        <input
+          class="input"
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          minlength="12"
+          maxlength="128"
+          pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{12,128}"
+          title="At least 12 characters, with a lowercase letter, an uppercase letter, a number and a symbol. No spaces.">
+        <p class="hint">12+ characters: lowercase, uppercase, number and symbol. No spaces.</p>
+      </div>
+
+      <div class="field">
+        <label class="label" for="name">Name</label>
+        <input
+          class="input"
+          id="name"
+          name="name"
+          type="text"
+          autocomplete="name"
+          required
+          minlength="2"
+          maxlength="60"
+          pattern="[\p{L}][\p{L} '.\-]{1,59}"
+          title="2 to 60 characters: letters, spaces, apostrophes, dots and hyphens.">
+        <p class="hint">2 to 60 characters. Letters, spaces, ' . -</p>
+      </div>
+
+      <button class="button" type="submit">Continue</button>
+
+    </form>
+  </main>
+
+</body>
+</html>
