@@ -1,7 +1,7 @@
 import re
 
 from flask import Flask, render_template, request, jsonify
-import bcrypt, sqlite3, time
+import bcrypt, sqlite3, time, phonenumbers
 
 # La carpeta "styles" se sirve en /styles para que funcione <link href="styles/style.css">
 app = Flask(__name__, static_folder="styles", static_url_path="/styles")
@@ -52,7 +52,7 @@ def login():
     cur.execute("SELECT * FROM users WHERE phone = ?", (tel,))
     obj = cur.fetchone()
     if not obj:
-        raise Exception("Fuck you")
+        return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
 
     password = request.form.get("password", "")
     pw_bytes = password.encode("utf-8")
@@ -60,7 +60,7 @@ def login():
     res = bcrypt.checkpw(pw_bytes, obj[2])
 
     if not res:
-        raise Exception("Screw you")
+        return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
 
     return jsonify(ok=True, message="Login recibido")
 
@@ -80,35 +80,39 @@ def sign_in():
     salt = bcrypt.gensalt()
 
     phone = request.form.get("phone", "").strip()
-    cur.execute("SELECT * FROM users WHERE phone = ?", (phone,))
+
+    try:
+        phone = phonenumbers.parse(phone, None)
+    except phonenumbers.NumberParseException:
+        return jsonify(ok=False, error="Telefono no valido"), 400
+
+    prefix = str(phone.country_code)
+    tel = str(phone.national_number)
+
+    cur.execute("SELECT * FROM users WHERE phone = ? and prefix = ?", (tel,prefix))
     obj = cur.fetchone()
     if obj:
-        raise Exception(" error")
+        return jsonify(ok=False, error="Se ha enviado un código de verificación a +"+ prefix + tel), 400
 
-    prefix, tel = phone[0:3], phone[3:]
     password = request.form.get("password", "")
     pw_bytes = password.encode("utf-8")
     hashed = bcrypt.hashpw(pw_bytes, salt)
 
     timestamp = int(time.time())
 
+    name = request.form.get("name", "").strip()
+
+
+    if not phonenumbers.is_valid_number(phone):
+        return jsonify(ok=False, error="Telefono no valido"), 400
+    if not validate_password(password):
+        return jsonify(ok=False, error="Contrasena no valida"), 400
+    if not validate_name(name):
+        return jsonify(ok=False, error="Nombre no valido"), 400
+
     cur.execute("INSERT INTO users VALUES(?,?,?,?)", (tel, prefix, hashed, timestamp))
     db.commit()
 
-    name = request.form.get("name", "").strip()
-
-    errors = {}
-    if not validate_phone(phone):
-        errors["phone"] = "Telefono no valido"
-    if not validate_password(password):
-        errors["password"] = "Contrasena no valida"
-    if not validate_name(name):
-        errors["name"] = "Nombre no valido"
-    
-
-    if errors:
-        print("[sign_in] errores:", errors)
-        return jsonify(ok=False, errors=errors), 400
 
     print(f"[sign_in] OK -> phone={phone}, name={name}")
     return jsonify(ok=True, message=f"Bienvenido, {name}")

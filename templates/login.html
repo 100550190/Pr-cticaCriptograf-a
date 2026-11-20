@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in</title>
+  <title>Log in</title>
   <link rel="stylesheet" href="styles/style.css">
 </head>
+
 <body>
 
   <main class="container">
@@ -39,13 +40,27 @@
           required
           maxlength="128">
       </div>
-
+      <p id="error" style="color:red"></p>
       <button class="button" type="submit">Continue</button>
 
     </form>
 
     <p class="hint">No account? <a href="/register">Create one</a></p>
   </main>
+<script>
+  document.querySelector("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const error = document.getElementById("error");
+    error.textContent = "";
 
+    const res = await fetch("", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    if (data.ok) {
+      alert(data.message);
+    } else {
+      error.textContent = data.error;
+    }
+  });
+</script>
 </body>
 </html>

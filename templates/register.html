@@ -62,11 +62,25 @@
           title="2 to 60 characters: letters, spaces, apostrophes, dots and hyphens.">
         <p class="hint">2 to 60 characters. Letters, spaces, ' . -</p>
       </div>
-
+      <p id="error" style="color:red"></p>
       <button class="button" type="submit">Continue</button>
 
     </form>
   </main>
+<script>
+  document.querySelector("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const error = document.getElementById("error");
+    error.textContent = "";
 
+    const res = await fetch("", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    if (data.ok) {
+      alert(data.message);
+    } else {
+      error.textContent = data.error;
+    }
+  });
+</script>
 </body>
 </html>
