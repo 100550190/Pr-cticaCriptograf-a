@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 from flask import Flask, render_template, request, jsonify
 import bcrypt, sqlite3, time, phonenumbers
+from database import Database
 
 # La carpeta "styles" se sirve en /styles para que funcione <link href="styles/style.css">
 app = Flask(__name__, static_folder="styles", static_url_path="/styles")
@@ -14,11 +15,9 @@ def validate_phone(phone):
     print("[validate_phone] llamada")
     return bool(PHONE_RE.fullmatch(phone))
 
-
 def validate_password(password):
     print("[validate_password] llamada")
     return bool(PASSWORD_RE.fullmatch(password))
-
 
 def validate_name(name):
     print("[validate_name] llamada")
@@ -38,20 +37,17 @@ def login_page():
     print("[login_page] GET /login -> mostrando formulario")
     return render_template("login.html")
 
-
 @app.route("/login", methods=["POST"])
 def login():
     print("[login] POST /login -> formulario recibido")
 
-    db = sqlite3.connect("users.db")
-    cur = db.cursor()
+    db = Database("users.db")
   
     phone = request.form.get("phone", "").strip()
     tel = phone[3:]
 
-    cur.execute("SELECT * FROM users WHERE phone = ?", (tel,))
-    obj = cur.fetchone()
-    if not obj:
+    obj = db.get_user(tel)
+    if not obj[0]:
         return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
 
     password = request.form.get("password", "")
@@ -69,14 +65,12 @@ def register_page():
     print("[register_page] GET /register -> mostrando formulario")
     return render_template("register.html")
 
-
 @app.route("/register", methods=["POST"])
 def sign_in():
     print("[sign_in] POST / -> formulario recibido")
 
-    db = sqlite3.connect("users.db")
-    cur = db.cursor()
-    
+    db = Database("users.db")
+
     salt = bcrypt.gensalt()
 
     phone = request.form.get("phone", "").strip()
@@ -89,8 +83,7 @@ def sign_in():
     prefix = str(phone.country_code)
     tel = str(phone.national_number)
 
-    cur.execute("SELECT * FROM users WHERE phone = ? and prefix = ?", (tel,prefix))
-    obj = cur.fetchone()
+    obj = db.get_user(tel)
     if obj:
         return jsonify(ok=False, error="Se ha enviado un código de verificación a +"+ prefix + tel), 400
 
@@ -102,7 +95,6 @@ def sign_in():
 
     name = request.form.get("name", "").strip()
 
-
     if not phonenumbers.is_valid_number(phone):
         return jsonify(ok=False, error="Telefono no valido"), 400
     if not validate_password(password):
@@ -110,17 +102,18 @@ def sign_in():
     if not validate_name(name):
         return jsonify(ok=False, error="Nombre no valido"), 400
 
-    cur.execute("INSERT INTO users VALUES(?,?,?,?)", (tel, prefix, hashed, timestamp))
-    db.commit()
+    print("tel:", tel, type(tel))
+    print("prefix:", prefix, type(prefix))
+    print("hashed:", hashed, type(hashed))
+    print("timestamp:", timestamp, type(timestamp))
+
+    db.insert_user(tel, prefix, hashed, timestamp)
 
     print(f"[sign_in] OK -> phone={phone}, name={name}")
     return jsonify(ok=True, message=f"Bienvenido, {name}")
 
-
 if __name__ == "__main__":
     print("[main] arrancando servidor")
-    db = sqlite3.connect("users.db")
-    cur = db.cursor()
-    cur.execute("CREATE TABLE IF NOT EXISTS users(phone, prefix, hashpw, timestamp)")
-    db.commit()
+    db = Database("users.db")
+    db.create_tables()
     app.run(debug=True)

@@ -27,8 +27,7 @@ class Client:
 
     def begin_communication(self):
         user_path = Path("key_storage") / str(self.id)
-        if not user_path.is_file():
-            return
+
         if not user_path.exists():
             self.__generate_keys()
 
@@ -64,5 +63,6 @@ class Client:
 
 
 if __name__ == "__main__":
-    c1 = Client()
+    c1 = Client("95669a1e-5077-48c6-adce-51055c32fbe5")
     c1.simulate_event_creation()
+    c1.begin_communication()
