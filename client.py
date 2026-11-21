@@ -25,24 +25,15 @@ class Client:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
 
+        return private_pem, public_pem
+
     def begin_communication(self):
         user_path = Path("key_storage") / str(self.id)
 
         if not user_path.exists():
             self.__generate_keys()
 
-        private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-        public_key = private_key.public_key()
-
-        private_pem = private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.BestAvailableEncryption(b"password"),
-        )
-        public_pem = public_key.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
+        private_pem, public_pem = self.__generate_keys()
 
         with open("keys.pem", "wb") as f:
             f.write(private_pem)
