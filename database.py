@@ -2,6 +2,13 @@
 import sqlite3 
 import uuid
 
+# Awebomam123_
+from datetime import datetime
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives import serialization
+from pathlib import Path
+from client import Client
+
 class Database:
     def __init__(self, database):
         self.database = database
@@ -19,21 +26,23 @@ class Database:
                 );
             """)
 
-    def get_user(self, tel):
+    def get_user_by_phone(self, prefix,phone):
         with sqlite3.connect(self.database) as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM server WHERE phone = ?", (tel,))
+            cursor.execute("SELECT * FROM server WHERE phone = ? AND prefix = ?", (phone,prefix))
             return cursor.fetchone()
 
-    def insert_user(self,tel, prefix, hashed, timestamp):
-        id = str(uuid.uuid4())
+    def insert_user(self,tel, prefix, hashed, timestamp) -> int:
+        id_client = str(uuid.uuid4())
 
         with sqlite3.connect(self.database) as conn:
             cursor = conn.cursor()
             cursor.execute("INSERT INTO server VALUES(?,?,?,?,?)", 
-                                (tel, prefix, id, hashed, timestamp))
-    
+                                (tel, prefix, id_client, hashed, timestamp))
 
+        return id_client
+    
 if __name__ == "__main__":
-    db = Database("users.db")
-    db.create_tables()
+    # db = Database("users.db")
+    # db.create_tables()
+    pass

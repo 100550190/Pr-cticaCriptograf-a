@@ -3,14 +3,16 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from pathlib import Path
 
-import uuid
+BASE_DIR = Path(__file__).resolve().parent
+private_path = BASE_DIR / "clients_pr_keys"
+public_path = BASE_DIR / "clients_pu_keys"
+database_path = BASE_DIR / "users.db"
 
-######### WIP
 class Client: 
-    def __init__(self, id):
-        self.id = id
+    def __init__(self, id_client):
+        self.id = id_client
 
-    def __generate_keys(self):
+    def generate_keys(self):
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         public_key = private_key.public_key()
 
@@ -25,21 +27,17 @@ class Client:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
 
-        return private_pem, public_pem
-
-    def begin_communication(self):
-        user_path = Path("key_storage") / str(self.id)
-
-        if not user_path.exists():
-            self.__generate_keys()
-
-        private_pem, public_pem = self.__generate_keys()
-
-        with open("keys.pem", "wb") as f:
-            f.write(private_pem)
+        with open(f"{private_path}/{self.id}.pem", "wb") as f:
             f.write(public_pem)
-    
-    
+        with open(f"{public_path}/{self.id}.pem", "wb") as f:
+            f.write(private_pem)
+                    
+    def get_receiver_key(self,public_info):
+        with open(public_path / f"{public_info}.pem", "rb") as f:
+            public_key = serialization.load_pem_public_key(f.read())
+
+        return public_key
+
     def simulate_event_creation(self):
         dicto = self.to_json("Alicia", str(datetime.now()),"Socorro PS")
         print(str(dicto))
@@ -51,9 +49,5 @@ class Client:
             "place": place
         }
 
-
-
 if __name__ == "__main__":
-    c1 = Client("95669a1e-5077-48c6-adce-51055c32fbe5")
-    c1.simulate_event_creation()
-    c1.begin_communication()
+    pass
