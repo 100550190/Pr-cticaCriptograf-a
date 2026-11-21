@@ -1,5 +1,5 @@
 import re
-
+from pathlib import Path
 from flask import Flask, render_template, request, jsonify
 import bcrypt, sqlite3, time, phonenumbers
 
@@ -112,7 +112,6 @@ def sign_in():
 
     cur.execute("INSERT INTO users VALUES(?,?,?,?)", (tel, prefix, hashed, timestamp))
     db.commit()
-
 
     print(f"[sign_in] OK -> phone={phone}, name={name}")
     return jsonify(ok=True, message=f"Bienvenido, {name}")
