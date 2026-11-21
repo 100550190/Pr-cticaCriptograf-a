@@ -20,6 +20,7 @@ class Database:
                     phone TEXT NOT NULL,
                     prefix TEXT NOT NULL,
                     id TEXT NOT NULL,
+                    name TEXT NOT NULL,
                     hashpw TEXT NOT NULL,
                     timestamp TEXT NOT NULL,
                     PRIMARY KEY (phone, prefix)
@@ -32,13 +33,13 @@ class Database:
             cursor.execute("SELECT * FROM server WHERE phone = ? AND prefix = ?", (phone,prefix))
             return cursor.fetchone()
 
-    def insert_user(self,tel, prefix, hashed, timestamp) -> int:
+    def insert_user(self,tel, prefix, name, hashed, timestamp) -> int:
         id_client = str(uuid.uuid4())
 
         with sqlite3.connect(self.database) as conn:
             cursor = conn.cursor()
-            cursor.execute("INSERT INTO server VALUES(?,?,?,?,?)", 
-                                (tel, prefix, id_client, hashed, timestamp))
+            cursor.execute("INSERT INTO server VALUES(?,?,?,?,?,?)", 
+                                (tel, prefix, id_client, name, hashed, timestamp))
 
         return id_client
     
