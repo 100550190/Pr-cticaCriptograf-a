@@ -27,11 +27,12 @@ class Client:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
 
-        with open(f"{private_path}/{self.id}.pem", "wb") as f:
-            f.write(public_pem)
         with open(f"{public_path}/{self.id}.pem", "wb") as f:
+            f.write(public_pem)
+        with open(f"{private_path}/{self.id}.pem", "wb") as f:
             f.write(private_pem)
-                    
+
+                    # He cambiado esto
     def get_receiver_key(self,public_info):
         with open(public_path / f"{public_info}.pem", "rb") as f:
             public_key = serialization.load_pem_public_key(f.read())
