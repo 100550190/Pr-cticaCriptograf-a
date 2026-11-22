@@ -1,55 +1,44 @@
 
 ################## SIMULACIÓN 1: INTERCAMBIO INFO
 from client import Client
-
+import json
 def simular_intercambio():
-    """alicia = Client("900a0492-5f46-4dcc-9b27-bc85228647df")
-    benito = Client("d32c82e4-ac74-4e95-93ed-487ad3f55f34")
-    ## falta un huevo
-    ## get receiver key posiblemente tenga que recibir el tlf y no el uuid
-    benito.get_receiver_key("900a0492-5f46-4dcc-9b27-bc85228647df")
 
-    ## falta un huevo"""
+    # INSTANCIAMOS DOS CLIENTES QUE QUIEREN COMUNICARSE
+    alicia = Client("f3309cf6-04b0-4df0-9d6d-29fd016560a4")
+    benito = Client("d38b689d-eaff-42a8-8d11-0fdccba884f5")
 
-    alicia = Client("900a0492-5f46-4dcc-9b27-bc85228647df")
-    benito = Client("d32c82e4-ac74-4e95-93ed-487ad3f55f34")
+    # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
+    session_key = alicia.session_key()
+    encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
+                                                       reciever_id=benito.id_client
+                                                        )
 
-    alicia.generate_keys()
-    benito.generate_keys()
+    # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA
+    
+    event = alicia.event_creation("Alicia Oh Oh Kirky Pork","2026-11-21 20:00", "Socorro PS") 
+    associated_data,encrypted_session_key,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
+                                                                                        encrypted_session_key=encrypted_session_key,
+                                                                                        id_receiver=benito.id_client,
+                                                                                        event=event)
 
-    # Alicia crea el evento y lo envía a Benito
-    evento = alicia.to_json("Alicia", "2026-11-21 20:00", "Socorro PS")
-    mensaje = alicia.encrypt_message(benito.id, evento)
-    print("Mensaje en tránsito:", mensaje)
+    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    signature = alicia.sign_data(data)
 
-    # Benito verifica y descifra
-    recibido = benito.unencrypt_message(mensaje)
-    print("Benito lee:", recibido)
+    message = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
+                                       id_receiver=benito.id_client,
+                                       nonce=nonce,
+                                       encrypted_text=encrypted_text,
+                                       signature=signature)
+    
+    print("########## Mensaje en tránsito: ##########\n")
 
-    carlos = Client("tercer-uuid")
 
-    carlos.generate_keys()
+    # BENITO VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
+    recibido = benito.decrypt_message(message)
+    print(json.dumps(recibido, indent=2))
 
-    try:
-        carlos.unencrypt_message(mensaje)
-    except Exception as e:
-        print("Carlos no puede descifrar:", e)
-
-    alicia = None
-    benito = None
-
-    alicia = Client("900a0492-5f46-4dcc-9b27-bc85228647df")
-    benito = Client("d32c82e4-ac74-4e95-93ed-487ad3f55f34")
-
-    recibido = benito.unencrypt_message(mensaje)
-    print(recibido)
-
-    # Prueba de manipulación
-    mensaje["encrypted_text"] = mensaje["encrypted_text"][:-4] + "AAAA"
-    try:
-        benito.unencrypt_message(mensaje)
-    except ValueError as e:
-        print("Manipulación detectada:", e)
+    
 
 if __name__ == "__main__":
     simular_intercambio()
