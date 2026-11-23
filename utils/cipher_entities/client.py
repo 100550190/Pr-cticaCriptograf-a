@@ -1,77 +1,32 @@
+import base64
+import json
+import os
+import uuid
+
 from datetime import datetime
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.exceptions import InvalidSignature, InvalidTag
 from pathlib import Path
-import os, json, base64
 
-BASE_DIR = Path(__file__).resolve().parent
-private_path = BASE_DIR / "clients_pr_keys"
-public_path = BASE_DIR / "clients_pu_keys"
-database_path = BASE_DIR / "users.db"
+from utils.cipher_entities.cipher_entity import CipherEntity
 
-def b64e(data): # Para pasar de texto a bytes (encode)
-    return base64.b64encode(data).decode()
-# Usamos estos metodos para permitir cualquier caracter y no de errores
-def b64d(data): # Y de bytes a texto (decode)
-    return base64.b64decode(data)
 
-class Client: 
-    def __init__(self, id_client):
+class Client(CipherEntity): 
+    def __init__(self, name, id_client):
+        super().__init__()
         self.id_client = id_client
-
-    def generate_keys(self) -> None:
-        """
-        Función invocada cuando un usuario se registra en la aplicación.
-        Genera una clave pública y privada robusta que utilizará en el intercambio
-        de información mediante cifrado asimétrico
-        """
-        private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-        public_key = private_key.public_key()
-
-        private_pem = private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            ### cambiar password por una contraseña mucho más robusta
-            encryption_algorithm=serialization.BestAvailableEncryption(b"password"),
-        )
-        public_pem = public_key.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
-
-        with open(f"{public_path}/{self.id_client}.pem", "wb") as f:
-            f.write(public_pem)
-        with open(f"{private_path}/{self.id_client}.pem", "wb") as f:
-            f.write(private_pem)
-
-    def get_receiver_key(self,public_info):
-        """
-        Busca en el canal público la clave pública del destinatario
-        """
-        with open(public_path / f"{public_info}.pem", "rb") as f:
-            public_key = serialization.load_pem_public_key(f.read())
-        return public_key
+        self.name = name
+        self.set_up(name,id_client)
 
     def get_own_key(self):
         """
         El cliente carga su propia clave privada
         """
-        with open(private_path / f"{self.id_client}.pem", "rb") as f:
+        with open(self.private_path / self.name / f"{self.id_client}.pem", "rb") as f:
             private_key = serialization.load_pem_private_key(f.read(), b"password")
         return private_key
-
-    def session_key(self):
-        """
-        Una clave robusta de 256 bits que emplea el algoritmo
-        AES con GCM como modo de operación.
-
-        IMPORTANTE: justificar por qué hemos escogido esto, es seguro??
-        es aleatorio??
-
-        """
-        return AESGCM.generate_key(256) # Clave de Algoritmo AES
 
     def encrypt_session_key(self, session_key, reciever_id):
         """
@@ -147,18 +102,18 @@ brevemente AES-GCM con CBC y con Fernet.
         return { # Preparar la informacion para el receptor
                     "sender": self.id_client,
                     "receiver": id_receiver,
-                    "encrypted_key": b64e(encrypted_session_key),
-                    "nonce": b64e(nonce),
-                    "encrypted_text": b64e(encrypted_text),
-                    "signature": b64e(signature)
+                    "encrypted_key": self.b64e(encrypted_session_key),
+                    "nonce": self.b64e(nonce),
+                    "encrypted_text": self.b64e(encrypted_text),
+                    "signature": self.b64e(signature)
                 }
     def decrypt_message(self, message):
 
         id = message["sender"] # Lee la informacion
-        encrypted_key = b64d(message["encrypted_key"])
-        nonce = b64d(message["nonce"])
-        encrypted_text = b64d(message["encrypted_text"])
-        signature = b64d(message["signature"])
+        encrypted_key = self.b64d(message["encrypted_key"])
+        nonce = self.b64d(message["nonce"])
+        encrypted_text = self.b64d(message["encrypted_text"])
+        signature = self.b64d(message["signature"])
         data = f"{id}|{message["receiver"]}".encode("utf-8")
 
         if message["receiver"] != self.id_client: # Si lo ha recibido quien no es

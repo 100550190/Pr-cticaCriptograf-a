@@ -1,19 +1,19 @@
+import bcrypt
+import phonenumbers
 import re
+import time
+
+from database import Database
 from pathlib import Path
 from flask import Flask, render_template, request, jsonify
-import bcrypt, sqlite3, time, phonenumbers
 
-from client import Client
-from database import Database
 
 # La carpeta "styles" se sirve en /styles para que funcione <link href="styles/style.css">
-app = Flask(__name__, static_folder="styles", static_url_path="/styles")
+app = Flask(__name__, static_folder="styles", static_url_path="utils/styles")
 
-PHONE_RE = re.compile(r"\+[1-9][0-9]{7,14}")
-PASSWORD_RE = re.compile(r"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{12,128}")
-NAME_ALLOWED = set(" '.-")
 
 BASE_DIR = Path(__file__).resolve().parent
+database_path = BASE_DIR / "users.db"
 
 class Validator:
     PASSWORD_RE = re.compile(r"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{12,128}")
@@ -76,7 +76,7 @@ def login():
         return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
     prefix, tel = parsed
 
-    db = Database(BASE_DIR / "users.db")
+    db = Database(database_path)
     obj = db.get_user_by_phone(prefix, tel)       # match this to database.py
     if not obj or not bcrypt.checkpw(password.encode("utf-8"), obj[4]):
         return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
@@ -99,18 +99,17 @@ def sign_in():
         return jsonify(ok=False, error="Nombre no valido"), 400
     prefix, tel = parsed
 
-    db = Database(BASE_DIR / "users.db")
+    db = Database(database_path)
     if db.get_user_by_phone(prefix, tel):
         return jsonify(ok=False, error="No se ha podido completar el registro"), 400
 
     hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
     id_client = db.insert_user(tel, prefix, name, hashed, int(time.time()))
-    Client(id_client).generate_keys()
 
     return jsonify(ok=True, message=f"Bienvenido, {name}")
 
 if __name__ == "__main__":
     print("[main] arrancando servidor")
-    db = Database(BASE_DIR / "users.db")
+    db = Database(database_path)
     db.create_tables()
     app.run(debug=True)

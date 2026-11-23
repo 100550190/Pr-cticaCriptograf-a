@@ -7,7 +7,6 @@ from datetime import datetime
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from pathlib import Path
-from client import Client
 
 class Database:
     def __init__(self, database):
