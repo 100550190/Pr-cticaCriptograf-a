@@ -9,7 +9,8 @@ from flask import Flask, render_template, request, jsonify
 
 
 # La carpeta "styles" se sirve en /styles para que funcione <link href="styles/style.css">
-app = Flask(__name__, static_folder="styles", static_url_path="utils/styles")
+app = Flask(__name__, template_folder="utils/templates", static_folder="utils/styles", static_url_path="/styles",
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
