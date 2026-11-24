@@ -30,7 +30,7 @@ def simular_intercambio():
 
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA
     
-    event = alicia.event_creation("Alicia Oh Oh Kirky Pork","2026-11-21 20:00", "Socorro PS") 
+    event = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
     associated_data,encrypted_session_key,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
                                                                                         encrypted_session_key=encrypted_session_key,
                                                                                         id_receiver=benito.id_client,
@@ -64,8 +64,6 @@ def simular_intercambio():
 
     # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
     print(json.dumps(mensaje_recibido, indent=2))
-
-    
 
 if __name__ == "__main__":
     simular_intercambio()

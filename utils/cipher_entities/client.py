@@ -12,27 +12,14 @@ from pathlib import Path
 
 from utils.cipher_entities.cipher_entity import CipherEntity
 
-
 class Client(CipherEntity): 
     def __init__(self, name, id_client):
-        super().__init__()
-        self.id_client = id_client
-        self.name = name
+        super().__init__(id_entity=id_client, name=name)
         self.set_up(name,id_client)
-
-    def get_own_key(self):
-        """
-        El cliente carga su propia clave privada
-        """
-        with open(self.private_path / self.name / f"{self.id_client}.pem", "rb") as f:
-            private_key = serialization.load_pem_private_key(f.read(), b"password")
-        return private_key
 
     def encrypt_session_key(self, session_key, reciever_id):
         """
-        Método secundario de "crear" eventos, dado que la estructura es la misma,
-        pero el mensaje o evento a cifrar en este caso es la clave de sesión
-        que deben intercambiar los interlocutores.
+        Cifrado de la clave de sesión mediante RSA.
         """
         reciever_public_key = self.get_receiver_key(reciever_id)
         encrypted_key = reciever_public_key.encrypt( # Encripta la llave AES
@@ -51,56 +38,9 @@ class Client(CipherEntity):
 
         return pr_key.decrypt(encrypted_key, padd)
 
-    def sign_data(self, data): # Firma con la clave privada
-        """
-        Firmar un dato utilizando la clave privada.
-        """
-        client_private_k = self.get_own_key()
-        secure_padding = padding.PSS(padding.MGF1(hashes.SHA256()),padding.PSS.MAX_LENGTH)
-        hashed = hashes.SHA256()
-
-        signed = client_private_k.sign(data,secure_padding,hashed)
-
-        return signed
-
-    def verify(self, id, data, signature):
-        try: # Verifica con la clave publica, excepcion si falla
-            self.get_receiver_key(id).verify(signature, data,
-            padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH),
-            hashes.SHA256())
-            return True
-        except InvalidSignature:
-            return False
-
-    def encrypt_message(self, 
-                        session_key, 
-                        encrypted_session_key, 
-                        id_receiver, 
-                        event) -> str:
-        """
-        Devuelve el mensaje encriptado en forma de string.
-
-        En primer lugar, el mensaje será encriptado utilizando AESGCM, un método de cifrado
-        simétrico seguro que utilizará la clave simétrica de sesión recién generada. Para ello, se requieren:
-
-            1. Un número pseudoaleatorio (os.urandom cumple esta función).
-            2. El texto a cifrar.
-            3. AAD.
-
-        IMPORTANTE: c) ¿Por qué no debe reutilizarse un nonce con la misma clave? Compare
-brevemente AES-GCM con CBC y con Fernet.
-        """
-
-        nonce = os.urandom(12)
-        associated_data = f"{self.id_client}|{id_receiver}".encode("utf-8") # Identificacion de quien y a quien
-        encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
-
-        return associated_data,encrypted_session_key,nonce,encrypted_text
-        
-
     def get_final_message(self,id_receiver, encrypted_session_key,nonce, encrypted_text, signature):
         return { # Preparar la informacion para el receptor
-                    "sender": self.id_client,
+                    "sender": self.id_entity,
                     "receiver": id_receiver,
                     "encrypted_key": self.b64e(encrypted_session_key),
                     "nonce": self.b64e(nonce),
@@ -116,7 +56,7 @@ brevemente AES-GCM con CBC y con Fernet.
         signature = self.b64d(message["signature"])
         data = f"{id}|{message["receiver"]}".encode("utf-8")
 
-        if message["receiver"] != self.id_client: # Si lo ha recibido quien no es
+        if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
             raise ValueError("El mensaje va dirigido a otro usuario.")
         if not self.verify(id, data + encrypted_key + nonce + encrypted_text, signature):
             raise ValueError("Firma inválida.") # Si la firma no coincide, fuera
@@ -164,6 +104,28 @@ brevemente AES-GCM con CBC y con Fernet.
             },
             "created_at": str(datetime.now()),
         }
+        return event
+
+    def form_message_creation(self, password, name, prefix, tel):
+        """
+        Para que el cifrado híbrido tenga sentido, debe ser un mensaje con cierta
+        longitud que mostrara la lentitud del cifrado asimétrico. Este método
+        devuelve toda la información transferible por un usuario a un destinatario.
+        """
+        event = {
+            "password": password,
+            "name": name,
+            "prefix": prefix,
+            "tel": tel,
+            "description": "Descripción detallada del evento, con el orden del día y los temas a tratar.",
+            "category": "meeting",
+            "priority": "high",
+            "status": "scheduled",
+            "start_time": "18:00",
+            "end_time": "20:00",
+            "duration_minutes": 120
+        }
+        
         return event
 
 if __name__ == "__main__":
