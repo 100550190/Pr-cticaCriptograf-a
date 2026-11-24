@@ -6,7 +6,7 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from pathlib import Path
 import os, json, base64
-import datetime
+from datetime import datetime, timezone
 
 from utils.cipher_entities.cipher_entity import CipherEntity
 
@@ -23,6 +23,14 @@ class CA(CipherEntity):
         super().__init__
         self.authority = authority
         self.id = id_entity
+        self.name = "CA"
+        self.set_up_serials(self.name, self.id)
+
+    def ca_set_up(self, name):
+            if not Path.is_dir(self.private_path_certificate / name / "serial_numbers"): # Ya hay numeros seriales
+                os.mkdir(self.private_path_keys / name / "serial_numbers")
+            if not Path.is_dir(self.private_path_certificate / name / "crl"):
+                os.mkdir(self.private_path_certificate / name / "crl")
 
     def generate_certificate(self):
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -42,15 +50,17 @@ class CA(CipherEntity):
         certificate_pem = ca_cert.public_bytes(
                     encoding=serialization.Encoding.PEM,
                     format=serialization.PublicFormat.SubjectPublicKeyInfo,)
-
-        with open(f"{self.private_path}/{"CA"}/{self.id}.pem", "wb") as f:
+        
+        with open(self.private_path_certificate/"serial_numbers"/self.name/f"{self.id}.pem", "w") as f:
+            f.write(str(ca_cert.serial_number))
+        with open(self.private_path_keys/self.name/f"{self.id}.pem", "wb") as f:
             f.write(private_pem)
-        with open(f"{self.public_path}/{"certificates"}/{"CA"}/{self.id}.pem", "wb") as f:
+        with open(self.private_path_certificate/self.name/f"{self.id}.pem", "wb") as f:
             f.write(certificate_pem)
 
         return ca_key, ca_name, ca_cert
 
-    def issue_certificate(self, csr: x509.CertificateSigningRequest, common_name: str):
+    def issue_certificate(self, csr: x509.CertificateSigningRequest, common_name, id_client):
         if not csr.is_signature_valid:
             return False # ("CSR's sign is not valid.")
         csr_name = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
@@ -71,12 +81,29 @@ class CA(CipherEntity):
         ).add_extension(san, critical=False).add_extension(x509.KeyUsage(digital_signature=True, key_encipherment=True), critical= True
         ).sign(ca_key, hashes.SHA256())
 
+        with open(self.private_path_certificate/"serial_numbers"/common_name/f"{id_client}.pem", "wb") as f:
+            f.write(ca_cert.serial_number)
+
         return certificate
 
-    def load_ca_certificate(self):
-        with open(self.public_path / f"{"certificates"}/{"CA"}/{self.id}.pem", "rb") as f:
-            certificate = serialization.load_pem_public_key(f.read())
-        return certificate
+    def update_crl(self, new_cert: x509.Certificate):
+        ca_cert = self.get_certificate(self.name, self.id)
+        now = datetime.datetime.now(timezone.utc)
+        builder = x509.CertificateRevocationListBuilder().issuer_name(ca_cert.subject).last_update(now
+        ).next_update(now + datetime.timedelta(days=7))
+
+        with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
+            old_crl = x509.load_pem_x509_crl(f.read())
+        if old_crl:
+            for revoked in old_crl:
+                builder = builder.add_revoked_certificate(revoked)
+        new_revoked = x509.RevokedCertificateBuilder().serial_number(new_cert.serial_number).revocation_date(now).build()
+        builder = builder.add_revoked_certificate(new_revoked)
+
+        ca_key = self.load_ca_key()
+        new_crl = builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
+        with open(self.private_path_certificate/self.name/"crl.pem", "wb") as f:
+            f.write(new_crl.public_bytes(encoding=serialization.Encoding.PEM))
 
     def load_ca_key(self):
         with open(self.private_path / f"{"CA"}/{self.id}.pem", "rb") as f:
@@ -113,7 +140,7 @@ class CA(CipherEntity):
         return False
 
     def verify_chain(self, certificate: x509.Certificate):
-        ca_cert = self.load_ca_certificate
+        ca_cert: x509.Certificate = self.load_ca_certificate()
         if certificate.issuer != ca_cert.subject:
             return False
         try:
@@ -130,6 +157,15 @@ class CA(CipherEntity):
         if not self.verify_validity(ca_cert):
             return False
         return True
+    
+    def verify_serial_number(self, certificate: x509.Certificate, name, id_client):
+        with open(self.private_path_certificate / "serial_numbers" / name / f"{id_client}.pem", "r") as f:
+            issued_serials = int(f.read())
+        serial = certificate.serial_number
+        if serial == issued_serials:
+            return True
+        False
+
 
 
 if __name__ == "__main__":

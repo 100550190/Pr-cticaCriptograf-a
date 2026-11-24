@@ -9,9 +9,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.exceptions import InvalidSignature, InvalidTag
+from cryptography import x509
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
 
 class CipherEntity:
     """
@@ -20,8 +22,10 @@ class CipherEntity:
     que teóricamente podrían repetirse
     """
     def __init__(self):
-        self.private_path = BASE_DIR / "private_channel" / "private_keys"
-        self.public_path = BASE_DIR / "public_channel" / "public_keys"
+        self.private_path_keys = BASE_DIR / "private_channel" / "private_keys"
+        self.private_path_certificate = BASE_DIR / "private_channel" / "certificates"
+        self.public_path_keys = BASE_DIR / "public_channel" / "public_keys"
+
         self.database_path = BASE_DIR / "users.db"
 
     def b64e(self,data):
@@ -33,15 +37,15 @@ class CipherEntity:
         return base64.b64decode(data)
 
     def set_up(self,name, id_entity):
-        if Path.is_dir(self.private_path / name): # Este usuario ya tiene sus clave
+        if Path.is_dir(self.private_path_keys / name): # Este usuario ya tiene sus clave
             ### si fueron creadas antes no se va a ejecutar
             return
 
-        os.mkdir(self.private_path / name)
+        os.mkdir(self.private_path_keys / name)
         
         return self.generate_keys(name, id_entity)
 
-    def generate_keys(self, name: str, id_entity: int) -> None:
+    def generate_keys(self, name: str, id_entity) -> None:
         """
         Simula la creación de claves públicas y privadas
         """
@@ -60,9 +64,9 @@ class CipherEntity:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
 
-        with open(f"{self.public_path}/{id_entity}.pem", "wb") as f:
+        with open(f"{self.public_path_keys}/{id_entity}.pem", "wb") as f:
             f.write(public_pem)
-        with open(f"{self.private_path}/{name}/{id_entity}.pem", "wb") as f:
+        with open(f"{self.private_path_keys}/{name}/{id_entity}.pem", "wb") as f:
             f.write(private_pem)
 
         return id_entity
@@ -71,9 +75,15 @@ class CipherEntity:
         """
         Busca en el canal público la clave pública del destinatario
         """
-        with open(self.public_path / f"{public_info}.pem", "rb") as f:
+
+        with open(self.public_path_keys / f"{public_info}.pem", "rb") as f:
             public_key = serialization.load_pem_public_key(f.read())
         return public_key
+
+    def get_certificate(self, name, id_entity):
+        with open(self.private_path_certificate / name / f"{id_entity}.pem", "rb") as f:
+            certificate = x509.load_pem_x509_certificate(f.read())
+        return certificate
 
     def session_key(self):
         """
