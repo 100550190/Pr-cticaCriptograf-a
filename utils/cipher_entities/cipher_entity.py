@@ -92,6 +92,9 @@ class CipherEntity:
         return public_key
 
     def get_certificate(self, name, id_entity):
+        """
+        Busca en el canal privado el certificado de una entidad
+        """
         with open(self.private_path_certificate / name / f"{id_entity}.pem", "rb") as f:
             certificate = x509.load_pem_x509_certificate(f.read())
         return certificate

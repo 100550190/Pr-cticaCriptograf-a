@@ -6,31 +6,25 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from pathlib import Path
 import os, json, base64
-from datetime import datetime, timezone
+import datetime
 
 from utils.cipher_entities.cipher_entity import CipherEntity
-
-
-# 1. FIRMA
-# 2  ID CERT
-# 3. VALIDEZ
-# 4. REVOCADO
-# 5. CN = SAN
-# 6. CADENA DE CERTIFICADO
+from utils.cipher_entities.client import Client
 
 class CA(CipherEntity):
     def __init__(self, authority = "global_ca", id_entity = "f3309cf6-04b0-4df0-9d6d-29fd016560a4"):
-        super().__init__
+        super().__init__()
         self.authority = authority
         self.id = id_entity
         self.name = "CA"
-        self.set_up_serials(self.name, self.id)
+        self.ca_set_up(self.name)
 
     def ca_set_up(self, name):
-            if not Path.is_dir(self.private_path_certificate / name / "serial_numbers"): # Ya hay numeros seriales
-                os.mkdir(self.private_path_keys / name / "serial_numbers")
-            if not Path.is_dir(self.private_path_certificate / name / "crl"):
-                os.mkdir(self.private_path_certificate / name / "crl")
+            if not Path.is_dir(self.private_path_certificate / "serial_numbers"): # Ya hay numeros seriales
+                os.mkdir(self.private_path_certificate / "serial_numbers")
+            if not Path.is_dir(self.private_path_certificate / "crl"):
+                os.mkdir(self.private_path_certificate / "crl")
+            
 
     def generate_certificate(self):
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -48,32 +42,31 @@ class CA(CipherEntity):
                     ### cambiar password por una contraseña mucho más robusta
                     encryption_algorithm=serialization.BestAvailableEncryption(b"password"),)
         certificate_pem = ca_cert.public_bytes(
-                    encoding=serialization.Encoding.PEM,
-                    format=serialization.PublicFormat.SubjectPublicKeyInfo,)
+                    encoding=serialization.Encoding.PEM,)
         
-        with open(self.private_path_certificate/"serial_numbers"/self.name/f"{self.id}.pem", "w") as f:
+        with open(self.private_path_certificate/"serial_numbers"/f"{self.id}.pem", "w") as f:
             f.write(str(ca_cert.serial_number))
-        with open(self.private_path_keys/self.name/f"{self.id}.pem", "wb") as f:
+        with open(self.private_path_keys/f"{self.id}.pem", "wb") as f:
             f.write(private_pem)
-        with open(self.private_path_certificate/self.name/f"{self.id}.pem", "wb") as f:
+        with open(self.private_path_certificate/f"{self.id}.pem", "wb") as f:
             f.write(certificate_pem)
 
         return ca_key, ca_name, ca_cert
 
-    def issue_certificate(self, csr: x509.CertificateSigningRequest, common_name, id_client):
+    def issue_certificate(self, csr: x509.CertificateSigningRequest, client: Client):
         if not csr.is_signature_valid:
             return False # ("CSR's sign is not valid.")
         csr_name = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-        if not csr_name or csr_name[0].value != common_name:
+        if not csr_name or csr_name[0].value != client.name:
             return # ("The common name doesn't match the CSR")
         san = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         dns_names = san.get_values_for_type(x509.DNSName)
-        if common_name not in dns_names:
+        if client.name not in dns_names:
             return # ("Common name doesn't match any DNS SAN")
         now = datetime.datetime.now(datetime.timezone.utc)
 
         ca_key = self.load_ca_key()
-        ca_cert = self.load_ca_certificate()
+        ca_cert = self.get_certificate(self.name, self.id)
 
         certificate = x509.CertificateBuilder().subject_name(csr.subject).issuer_name(ca_cert.subject).public_key(csr.public_key()
         ).serial_number(x509.random_serial_number()).not_valid_before(now).not_valid_after(now + datetime.timedelta(days=365)
@@ -81,19 +74,21 @@ class CA(CipherEntity):
         ).add_extension(san, critical=False).add_extension(x509.KeyUsage(digital_signature=True, key_encipherment=True), critical= True
         ).sign(ca_key, hashes.SHA256())
 
-        with open(self.private_path_certificate/"serial_numbers"/common_name/f"{id_client}.pem", "wb") as f:
-            f.write(ca_cert.serial_number)
-
+        with open(self.private_path_certificate/"serial_numbers"/f"{client.name}.pem", "wb") as f:
+            f.write(str(ca_cert.serial_number).encode())
         return certificate
 
     def update_crl(self, new_cert: x509.Certificate):
         ca_cert = self.get_certificate(self.name, self.id)
-        now = datetime.datetime.now(timezone.utc)
+        now = datetime.datetime.now(datetime.timezone.utc)
         builder = x509.CertificateRevocationListBuilder().issuer_name(ca_cert.subject).last_update(now
         ).next_update(now + datetime.timedelta(days=7))
-
-        with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
-            old_crl = x509.load_pem_x509_crl(f.read())
+        crl_path = self.private_path_certificate/self.name/"crl.pem"
+        if crl_path.exists():
+            with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
+                old_crl = x509.load_pem_x509_crl(f.read())
+        else:
+            old_crl = None
         if old_crl:
             for revoked in old_crl:
                 builder = builder.add_revoked_certificate(revoked)
@@ -106,18 +101,18 @@ class CA(CipherEntity):
             f.write(new_crl.public_bytes(encoding=serialization.Encoding.PEM))
 
     def load_ca_key(self):
-        with open(self.private_path / f"{"CA"}/{self.id}.pem", "rb") as f:
-            ca_key = serialization.load_der_private_key(f.read(), b"password")
+        with open(self.private_path_keys / f"CA/{self.id}.pem", "rb") as f:
+            ca_key = serialization.load_pem_private_key(f.read(), b"password")
         return ca_key
 
-    def verify_signature(self, cert: x509.Certificate):
-        ca_cert = self.load_ca_certificate()
+    def verify_signature(self, cert: x509.Certificate, client: Client):
+        cert = self.get_certificate(client.name, client.id)
         try:
-            ca_cert.public_key().verify(cert.signature,cert.tbs_certificate_bytes,
+            cert.public_key().verify(cert.signature,cert.tbs_certificate_bytes,
             padding.PKCS1v15(),cert.signature_hash_algorithm,)
             return True
         except:
-            return False
+            raise ValueError("La firma del certificado ha sido alterada o no corresponde al dueño del certificado.") 
 
     def verify_validity(self, certificate: x509.Certificate):
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -158,13 +153,46 @@ class CA(CipherEntity):
             return False
         return True
     
-    def verify_serial_number(self, certificate: x509.Certificate, name, id_client):
-        with open(self.private_path_certificate / "serial_numbers" / name / f"{id_client}.pem", "r") as f:
-            issued_serials = int(f.read())
+    def verify_serial_number(self, certificate: x509.Certificate, client: Client):
+        with open(self.private_path_certificate / "serial_numbers" / f"{client.id}.pem", "r") as f:
+            issued_serial = int(f.read())
         serial = certificate.serial_number
-        if serial == issued_serials:
+        if serial == issued_serial:
             return True
-        False
+        return False
+
+    def verify_revoked(self, certificate: x509.Certificate):
+        with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
+            crl = x509.load_pem_x509_crl(f.read())
+        ca_cert = self.get_certificate(self.name, self.id)
+        if not crl.is_signature_valid(ca_cert.public_key()):
+            return False
+        if crl.next_update_utc < datetime.datetime.now(datetime.timezone.utc):
+            return False
+        if not crl.get_revoked_certificate_by_serial_number(certificate.serial_number):
+            return False
+        return True
+
+    def validate_certificate(self, certificate: x509.Certificate, client: Client):
+        # 1. FIRMA
+        # 2  ID CERT
+        # 3. VALIDEZ
+        # 4. REVOCADO
+        # 5. CN = SAN
+        # 6. CADENA DE CERTIFICADO
+        try:
+            self.verify_signature(certificate)
+        except:
+            print("La firma del certificado ha sido alterada o no corresponde al dueño del certificado.")
+        if not self.verify_serial_number(certificate, client):
+            print("El número de serie del certificado no corresponde con el número de serie almacenado.")
+        if not self.verify_validity(certificate):
+            print("El certificado está caducado o no ha entrado en vigor.")
+        
+        self.verify_revoked(certificate)
+        self.verify_identity(certificate, client.name)
+        self.verify_chain(certificate)
+        return True
 
 
 
