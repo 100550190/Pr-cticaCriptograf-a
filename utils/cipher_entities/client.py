@@ -15,7 +15,7 @@ from utils.cipher_entities.cipher_entity import CipherEntity
 class Client(CipherEntity): 
     def __init__(self, name, id_client):
         super().__init__(id_entity=id_client, name=name)
-        self.set_up(name,id_client)
+        self.set_up(id_client)
 
     def encrypt_session_key(self, session_key, reciever_id):
         """

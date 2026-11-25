@@ -5,13 +5,12 @@ import uuid
 
 from pathlib import Path
 
-from datetime import datetime
+from datetime import datetime, timezone
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography import x509
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -44,13 +43,11 @@ class CipherEntity:
         a crear sus directorios que luego van a representar sus canales privados
         y la información en el canal público
         """
-        if Path.is_dir(self.private_path_keys): # Este usuario ya tiene sus clave
-            return
+        self.private_path_keys.mkdir(parents=True, exist_ok=True)
+        self.private_path_certificate.mkdir(parents=True, exist_ok=True)
 
-        os.mkdir(self.private_path_keys)
-        os.mkdir(self.private_path_certificate)
-        
-        self.generate_keys(id_entity)
+        if not (self.private_path_keys / f"{id_entity}.pem").exists():
+            self.generate_keys(id_entity)
         # self.generate_certificate !!! AQUÍ!!!
 
     def generate_keys(self, id_entity) -> None:
@@ -91,13 +88,29 @@ class CipherEntity:
             public_key = serialization.load_pem_public_key(f.read())
         return public_key
 
-    def get_certificate(self, name, id_entity):
+    def get_certificate(self, id_entity):
         """
         Busca en el canal privado el certificado de una entidad
         """
-        with open(self.private_path_certificate / name / f"{id_entity}.pem", "rb") as f:
+        with open(self.private_path_certificate / f"{id_entity}.pem", "rb") as f:
             certificate = x509.load_pem_x509_certificate(f.read())
         return certificate
+
+    def get_certificate_bytes(self, id_entity):
+        """
+        Devuelve el certificado serializado a PEM como bytes para poder transportarlo en un JSON
+        """
+        cert = self.get_certificate(id_entity)
+        cert_pem = cert.public_bytes(serialization.Encoding.PEM).decode("utf-8")
+        return cert_pem
+
+    def read_certificate_bytes(self, cert_str):
+        """
+        Lee un certificado serializado a PEM como bytes para poder trabajar con él de nuevo
+        """
+        cert_pem = cert_str.encode("utf-8") # Sale del JSON como STR
+        cert = x509.load_pem_x509_certificate(cert_pem)
+        return cert
 
     def get_own_key(self):
         """
@@ -121,6 +134,7 @@ class CipherEntity:
 
     def encrypt_message(self, 
                         session_key, 
+                        encrypted_session_key,
                         id_receiver, 
                         event) -> str:
         """
@@ -141,7 +155,7 @@ class CipherEntity:
         associated_data = f"{self.id_entity}|{id_receiver}".encode("utf-8") # Identificacion de quien y a quien
         encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
 
-        return associated_data,nonce,encrypted_text
+        return associated_data,encrypted_session_key,nonce,encrypted_text
 
     # MÉTODOS DE FIRMA: FIRMAR Y VERIFICAR
 
@@ -168,6 +182,144 @@ class CipherEntity:
             return True
         except InvalidSignature:
             return False
+
+    def cer_verify_signature(self, cert: x509.Certificate, ca):
+            """
+            Verifica que la firma del certificado sea válida con la clave pública de la CA
+            """
+            ca_cert = ca.get_certificate(ca.id_entity) # Se carga el certificado de la CA
+    
+            try:
+                # Usando la clave pública del certificado de la CA, se veritica la firma del certificado
+                ca_cert.public_key().verify(cert.signature,
+                cert.tbs_certificate_bytes, # "tbs_certificate_bytes" son todos los datos del certificado firmados
+                padding.PKCS1v15(),cert.signature_hash_algorithm,) # Padding y algoritmo de hash usados en la firma
+                return True
+            except InvalidSignature:
+                raise ValueError("La firma del certificado ha sido alterada o no corresponde al dueño del certificado.") 
+    
+    def cer_verify_validity(self, certificate: x509.Certificate):
+        """
+        Verifica que si certificado ha caducado, si aún no ha entrado en vigor o si es válido
+        """
+        now = datetime.now(timezone.utc) # Se compara con el instante actual
+        if certificate.not_valid_before_utc <= now <= certificate.not_valid_after_utc:
+            return True
+        return False
+
+    def cer_verify_identity(self, certificate: x509.Certificate, hostname: str):
+        """
+        Verifica que la identidad del host coincide con la del dueño del certificado
+        """
+        try: # Usamos try - except por si acaso el certificado se creó sin SAN
+            # Este método es para obtener el SAN
+            san = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+
+            # Obtenemos todos los DNS del SAN
+            dns_names = [name.lower() for name in san.get_values_for_type(x509.DNSName)]
+
+            if hostname.lower() in dns_names: # Comprobamos si el nombre del host coincide
+                return True
+            return False
+        except x509.ExtensionNotFound:
+            return False
+
+    def cer_verify_chain(self, certificate: x509.Certificate, c_a):
+        """
+        Verifica que el certificado ha sido emitodo por la Autoridad de Certifiado con un certificado válido
+        """
+        ca_cert: x509.Certificate = c_a.get_certificate(c_a.id_entity)
+        if certificate.issuer != ca_cert.subject: # Si el emisor del certificado no es la CA, no es válido
+            return False
+        try:
+            # Extrae la extensión BasicConstraints, que contiene la información sobre si un certificado pertenece o no a una CA
+            constraints = ca_cert.extensions.get_extension_for_class(x509.BasicConstraints).value
+
+            # Extrae la extensión KeyUsage, que contiene la información sobre qué acciones tiene permitido hacer un certificado.
+            usage = ca_cert.extensions.get_extension_for_class(x509.KeyUsage).value
+
+            # Si el certificado no pertence a una CA o no tiene permitido firmar otros certificados
+            if not constraints.ca or not usage.key_cert_sign: 
+                return False
+        except x509.ExtensionNotFound:
+            return False
+
+        # Si el certificado de la CA está caducado, no aceptamos certificados firmados por él
+        if not c_a.verify_validity(ca_cert):
+            return False
+        return True
+    
+    def cer_verify_serial_number(self, certificate: x509.Certificate, ca, sender_id: str):
+        """
+        Verifica que el número de serie del certificado corresponde con el número de serie del certificado activo del cliente
+        """
+        with open(ca.private_path_certificate / "serial_numbers" / f"{sender_id}.pem", "r") as f:
+            issued_serial = int(f.read())
+        
+        serial = certificate.serial_number # Compara directamente el número serial guardado con el número del certificado
+        if serial == issued_serial:
+            return True
+        return False
+
+    def cer_verify_revoked(self, certificate: x509.Certificate, ca):
+        """
+        Verifica sin un certificado ha sido revocado por la CA
+        """
+        try: # Por si acaso no existe el CRL aún, se hace try except
+            with open(ca.private_path_certificate/"crl"/"crl.pem", "rb") as f:
+                crl = x509.load_pem_x509_crl(f.read()) # CRL es un objeto de la libería x509 que guarda números de serie revocados
+
+                ca_cert = ca.get_certificate(ca.id_entity)
+            
+                if not crl.is_signature_valid(ca_cert.public_key()): # Si la firma de la CRL no corresponde a la public key del CA, es falso
+                    raise InvalidSignature("La firma de la CRL no es válida")
+                
+                if crl.next_update_utc < datetime.datetime.now(datetime.timezone.utc) < crl.last_update_utc: # Si la CRL ha expirado, no se debe usar para comprobar
+                    raise ValueError("La CRL está caducada o aún no ha entrado en vigor")
+                
+                if crl.get_revoked_certificate_by_serial_number(certificate.serial_number): # Este método comprueba directamente el SN del certificado con CRL
+                    raise ValueError("El certificado está revocado")
+                return True
+        except FileNotFoundError:
+            return True
+
+    def validate_certificate(self, certificate: x509.Certificate, ca, sender_name: str, sender_id: str):
+        """
+        Verifica que un certificado sea válido recurriendo a las funciones de verificación auxiliares
+        """
+        try:
+            self.cer_verify_signature(certificate, ca) # FIRMA
+        except InvalidSignature as e:
+            print(e)
+        if not self.cer_verify_serial_number(certificate, ca, sender_id): # ID CERT
+            print("El número de serie del certificado no corresponde con el número de serie almacenado.")
+        if not self.cer_verify_validity(certificate): # VALIDEZ
+            print("El certificado está caducado o no ha entrado en vigor.")
+        try:
+            self.cer_verify_revoked(certificate, ca) # REVOCADO
+        except InvalidSignature as e:
+            print(e)
+        except ValueError as e:
+            print(e)
+        if not self.cer_verify_identity(certificate, sender_name): # SAN
+            print("El nombre del emisor no coincide con el SAN del certificado")
+        if not self.cer_verify_chain(certificate, ca): # CADENA
+            print("El certificado emisor ha caducado, no es correcto o no es la CA")
+        return True
+
+    def generate_csr(self):
+        """
+        Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
+        """
+        private_key = self.get_own_key()
+
+        subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, self.name)]) # Establece el common name del certificado
+
+        csr =   x509.CertificateSigningRequestBuilder().subject_name(subject # Añade el common name
+                ).add_extension(x509.SubjectAlternativeName([x509.DNSName(self.name)]), critical = False # Añade SAN y el nombre dentro
+                ).sign(private_key, hashes.SHA256()) # Lo firma con la clave privada
+
+        return csr
 
 if __name__ == "__main__":
     cipher = CipherEntity()
