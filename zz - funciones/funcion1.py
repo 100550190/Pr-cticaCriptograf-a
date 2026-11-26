@@ -75,30 +75,106 @@ def register_page():
 
 @app.route("/login", methods=["POST"])
 def login():
-    """phone = request.form.get("phone", "").strip()
-    password = request.form.get("password", "")"""
-
-    phone = "+34659702332"
-    password = "Aparicio123!"
+    alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
+    server = Server()
     
-    if request.form.get("phone", "").strip() and request.form.get("password", ""):
-        phone = request.form.get("phone", "").strip()
-        password = request.form.get("password", "")
-    elif request.form.get("password", "") == "pedro":
-        phone = "+34682542344"
-        password = "Aparicio123!"
+    # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
+    session_key = alicia.session_key()
+    encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
+                                                       reciever_id=server.id_entity
+                                                        )
+
+    # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
+
+    phone = request.form.get("phone", "").strip()
+    password = request.form.get("password", "")
 
     parsed = Validator.parse_phone(phone)
     if parsed is None:
-        return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
+        return jsonify(ok=False, error="Telefono no valido"), 400
+    if not Validator.validate_password(password):
+        return jsonify(ok=False, error="Contrasena no valida"), 400
+
     prefix, tel = parsed
 
-    server = Server()
-    obj = server.get_user_by_phone(prefix, tel)       # match this to database.py
-    if not obj or not bcrypt.checkpw(password.encode("utf-8"), obj[4]):
-        return jsonify(ok=False, error="Telefono o contrasena incorrectos"), 400
+    # CUANDO EL FORMULARIO ESTÁ LISTO, SE ENCRIPTA CON LA CLAVE DE SESIÓN Y SE FIRMA
 
-    return jsonify(ok=True, message="Login recibido")
+    form = alicia.form_message_creation(password=password,
+                                        name=alicia.name,
+                                        prefix=prefix,
+                                        tel=tel) 
+    
+    associated_data,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
+                                                                  id_receiver=server.id_entity,
+                                                                  event=form)
+
+    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    signature = alicia.sign_data(data)
+
+    # ALICIA ENVÍA EL MENSAJE
+
+    message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
+                                              id_receiver=server.id_entity,
+                                              nonce=nonce,
+                                              encrypted_text=encrypted_text,
+                                              signature=signature)
+
+    server_channel = public_channel / f"{server.id_entity}.json"
+    with open(server_channel, "w") as f:
+        f.write(json.dumps(message_alicia))
+    
+    #### SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
+
+    time.sleep(3)
+    with open(server_channel,"r") as f:
+        public_message = json.load(f)
+    
+    os.remove(server_channel)
+
+    print("SERVER HA LEÍDO EL MENSAJE!")
+    # SERVER VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
+
+    mensaje_recibido = server.decrypt_message(public_message)
+    
+    # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN!
+    associated_data,nonce,encrypted_text = server.encrypt_message(session_key=session_key,
+                                                                  id_receiver=alicia.id_entity,
+                                                                  event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
+
+    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    signature_s = server.sign_data(data)
+
+    final_ack = server.get_final_message(id_receiver=alicia.id_entity,
+                                         encrypted_session_key=b" ",
+                                         nonce=nonce,
+                                         encrypted_text=encrypted_text,
+                                         signature=signature_s)
+    
+    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(final_ack))
+    
+    # SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
+
+    time.sleep(3)
+    with open(alicia_channel,"r") as f:
+        public_message = json.load(f)
+    
+    os.remove(alicia_channel)
+
+    print("ALICIA HA RECIBIDO EL MENSAJE")
+
+    # LA RESPUESTA HTTPS SE MANIFIESTA ASÍ:
+    msg = AESGCM(session_key).decrypt(nonce, encrypted_text, associated_data)
+    print(msg)
+    # EL SERVIDOR NO DA EL OK, NO INICIA SESIÓN Y ALICIA LO SABE
+    obj = server.get_user_by_phone(prefix, tel)
+
+    # EL SERVIDOR VERIFICA LA CONTRASEÑA. SI NO DA EL OK ALICIA LO SABE.
+    if not obj or not bcrypt.checkpw(password.encode("utf-8"), obj[4]):
+            return jsonify(ok=False, error="Teléfono o contrasena incorrectos"), 400
+
+    return jsonify(ok=True, message=f"Sesión iniciada")
 
 @app.route("/register", methods=["POST"])
 def sign_in():

@@ -79,7 +79,7 @@ def simular_intercambio():
         public_message = json.load(f)  
 
 
-    os.remove(benito_channel)
+    os.remove(public_channel)
     # BENITO VeERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
     alicia_pem = public_message["certificate"]
