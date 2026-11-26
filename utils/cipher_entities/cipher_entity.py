@@ -133,8 +133,7 @@ class CipherEntity:
         return AESGCM.generate_key(256) # Clave de Algoritmo AES
 
     def encrypt_message(self, 
-                        session_key, 
-                        encrypted_session_key,
+                        session_key,
                         id_receiver, 
                         event) -> str:
         """
@@ -155,7 +154,7 @@ class CipherEntity:
         associated_data = f"{self.id_entity}|{id_receiver}".encode("utf-8") # Identificacion de quien y a quien
         encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
 
-        return associated_data,encrypted_session_key,nonce,encrypted_text
+        return associated_data,nonce,encrypted_text
 
     # MÉTODOS DE FIRMA: FIRMAR Y VERIFICAR
 

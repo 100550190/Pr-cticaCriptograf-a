@@ -29,7 +29,7 @@ class Server(CipherEntity):
         super().__init__(id_entity=SERVER_ID, name=SERVER_NAME)
         self.db_path = BASE_DIR / "private_channel" / "Server" / "users.db"
 
-        self.set_up(self.name, self.id_entity)
+        self.set_up(self.id_entity)
 
     def create_tables(self):
         with sqlite3.connect(self.db_path) as connection:
