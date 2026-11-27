@@ -6,13 +6,14 @@ o registro de una nueva cuenta !!! SEPARAR!!!
 import bcrypt
 import json
 import os
-import phonenumbers
-import re
 import sys
 import time
-import uuid
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from utils.cipher_entities.server import Server
+from utils.cipher_entities.client import Client
+from utils.cipher_entities.certificate_authority import CertificateAuthority
+
 
 from pathlib import Path
 from flask import Flask, render_template, request, jsonify
@@ -21,10 +22,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 public_channel = BASE_DIR / "public_channel"
+certicate_authority = CertificateAuthority()
 
 
-from utils.cipher_entities.client import Client
-from utils.cipher_entities.server import Server
 
 app = Flask(
     __name__,
@@ -32,31 +32,6 @@ app = Flask(
     static_folder=str(BASE_DIR / "utils" / "styles"),
     static_url_path="/styles",
 )
-
-class Validator:
-    PASSWORD_RE = re.compile(r"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{12,128}")
-    NAME_ALLOWED = set(" '.-")
-
-    @classmethod
-    def parse_phone(cls, raw):
-        try:
-            parsed = phonenumbers.parse(raw, None)
-        except phonenumbers.NumberParseException:
-            return None
-        if not phonenumbers.is_valid_number(parsed):
-            return None
-        return str(parsed.country_code), str(parsed.national_number)
-
-    @classmethod
-    def validate_password(cls, password):
-        return (len(password.encode("utf-8")) <= 72
-                and bool(cls.PASSWORD_RE.fullmatch(password)))
-
-    @classmethod
-    def validate_name(cls, name):
-        if not 2 <= len(name) <= 60 or not name[0].isalpha():
-            return False
-        return all(c.isalpha() or c in cls.NAME_ALLOWED for c in name)
 
 @app.route("/", methods=["GET"])
 def index():
@@ -77,22 +52,47 @@ def register_page():
 def login():
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     server = Server()
-    
+
+    alicia_csr = alicia.generate_csr()
+    server_csr = server.generate_csr()
+
+    alicia_cer = certicate_authority.issue_certificate(alicia_csr, alicia)
+    server_cer = certicate_authority.issue_certificate(server_csr, server)
+
+    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(server.get_certificate_bytes(server.id_entity)))
+
+    with open(alicia_channel, "r") as f:
+        cer_bytes = json.load(f)
+    server_cer = alicia.read_certificate_bytes(cer_bytes)
+
+    try:
+        if not alicia.validate_certificate(server_cer, certicate_authority, server.name, server.id_entity):
+            raise ValueError("El certificado del servidor no es válido")
+        else:
+            print("El certificado del servidor es válido")
+    except Exception as e:
+        print(e)
+        return
+
+    server_public_key = server_cer.public_key()
+
     # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
     session_key = alicia.session_key()
     encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
-                                                       reciever_id=server.id_entity
-                                                        )
+                                                       reciever_public_key=server_public_key)
 
     # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
 
     phone = request.form.get("phone", "").strip()
     password = request.form.get("password", "")
 
-    parsed = Validator.parse_phone(phone)
+    parsed = Server.parse_phone(phone)
     if parsed is None:
         return jsonify(ok=False, error="Telefono no valido"), 400
-    if not Validator.validate_password(password):
+    if not Server.validate_password(password):
         return jsonify(ok=False, error="Contrasena no valida"), 400
 
     prefix, tel = parsed
@@ -118,7 +118,12 @@ def login():
                                               nonce=nonce,
                                               encrypted_text=encrypted_text,
                                               signature=signature)
+    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity)
 
+    for k,v in message_alicia.items():
+        print(f"message[{k}] = {v}")
+        print(f"Type is: {type(v)}")
+        print("\n")
     server_channel = public_channel / f"{server.id_entity}.json"
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
@@ -150,7 +155,6 @@ def login():
                                          encrypted_text=encrypted_text,
                                          signature=signature_s)
     
-    alicia_channel = public_channel / f"{alicia.id_entity}.json"
     with open(alicia_channel, "w") as f:
         f.write(json.dumps(final_ack))
     
@@ -194,12 +198,12 @@ def sign_in():
     password = request.form.get("password", "")
     name = request.form.get("name", "").strip()
 
-    parsed = Validator.parse_phone(phone)
+    parsed = Server.parse_phone(phone)
     if parsed is None:
         return jsonify(ok=False, error="Telefono no valido"), 400
-    if not Validator.validate_password(password):
+    if not Server.validate_password(password):
         return jsonify(ok=False, error="Contrasena no valida"), 400
-    if not Validator.validate_name(name):
+    if not Server.validate_name(name):
         return jsonify(ok=False, error="Nombre no valido"), 400
 
     prefix, tel = parsed

@@ -96,9 +96,6 @@ def simular_intercambio():
     with open(server_channel, "r") as f:
         public_message = json.load(f)
 
-    with open(benito_channel, "w") as f:
-        f.write(json.dumps(message_alicia))
-
     # EL SERVIDOR COMPRUEBA EL CERTIFICADO DE ALICIA SIN INTENTAR LEER EL MENSAJE PARA NO ENVIARLO SI NO ES VALIDO
 
     alicia_pem = public_message["certificate"]

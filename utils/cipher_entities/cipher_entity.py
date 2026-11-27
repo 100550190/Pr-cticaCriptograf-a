@@ -18,7 +18,7 @@ class CipherEntity:
     """
     Clase padre para las distintas posibles entidades: cliente, servidor y entidad
     certificadora. Alivia la carga en cada una de estas clases por la cantidad de métodos
-    que teóricamente podrían repetirse
+    que teóricamente podrían repetirse.
     """
     def __init__(self, id_entity, name):
         self.id_entity = id_entity
@@ -80,7 +80,7 @@ class CipherEntity:
 
     def get_public_key(self):
         """
-        Busca en el canal público la clave pública del destinatario
+        Busca en el canal público la propia clave pública
         """
 
         with open(self.public_path_keys / f"{self.id_entity}.pem", "rb") as f:
@@ -173,6 +173,7 @@ class CipherEntity:
         Verifica con la clave pública, devuelve falso si falla al 
         captar una excepción
         """
+        print(public_key, type(public_key))
         try: # Verifica con la clave publica, excepcion si falla
             padd = padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH)
             public_key.verify(signature, data,padd, hashes.SHA256())
@@ -260,7 +261,7 @@ class CipherEntity:
 
     def cer_verify_revoked(self, certificate: x509.Certificate, ca):
         """
-        Verifica sin un certificado ha sido revocado por la CA
+        Verifica si un certificado ha sido revocado por la CA
         """
         try: # Por si acaso no existe el CRL aún, se hace try except
             with open(ca.private_path_certificate/"crl"/"crl.pem", "rb") as f:

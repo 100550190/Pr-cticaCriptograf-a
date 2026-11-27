@@ -47,7 +47,8 @@ class Client(CipherEntity):
                     "signature": self.b64e(signature)
                 }
     def decrypt_message(self, message):
-        public_key = self.read_certificate_bytes(message["certificate"]).public_key()
+        cert = self.read_certificate_bytes(message["certificate"])
+        public_key = cert.public_key()
         id = message["sender"] # Lee la informacion
         encrypted_key = self.b64d(message["encrypted_key"])
         nonce = self.b64d(message["nonce"])

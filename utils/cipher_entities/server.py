@@ -4,6 +4,8 @@ import json
 import sqlite3 
 import time
 import uuid
+import phonenumbers
+import re
 
 # Awebomam123_
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -19,6 +21,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SERVER_ID = "416bdb85-9c65-4a81-8f01-86cc838d8d5f"
 SERVER_NAME = "Server"
+
+PASSWORD_RE = re.compile(r"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{12,128}")
+NAME_ALLOWED = set(" '.-")
 
 class Server(CipherEntity):
     """
@@ -84,9 +89,15 @@ class Server(CipherEntity):
         signature = self.b64d(message["signature"])
         data = f"{id}|{message["receiver"]}".encode("utf-8")
 
+        cert = self.read_certificate_bytes(message["certificate"])
+        public_key = cert.public_key()
+
         if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
             raise ValueError("El mensaje va dirigido a otro usuario.")
-        if not self.verify(id, data + encrypted_key + nonce + encrypted_text, signature):
+        if not self.verify(data=data + encrypted_key + nonce + encrypted_text, 
+                           signature=signature,
+                           public_key=public_key):
+            
             raise ValueError("Firma inválida.") # Si la firma no coincide, fuera
 
         session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES
@@ -105,6 +116,27 @@ class Server(CipherEntity):
                 "encrypted_text": self.b64e(encrypted_text),
                 "signature": self.b64e(signature)
                 }
+
+    @classmethod
+    def parse_phone(cls, raw):
+        try:
+            parsed = phonenumbers.parse(raw, None)
+        except phonenumbers.NumberParseException:
+            return None
+        if not phonenumbers.is_valid_number(parsed):
+            return None
+        return str(parsed.country_code), str(parsed.national_number)
+
+    @classmethod
+    def validate_password(cls, password):
+        return (len(password.encode("utf-8")) <= 72
+                and bool(PASSWORD_RE.fullmatch(password)))
+
+    @classmethod
+    def validate_name(cls, name):
+        if not 2 <= len(name) <= 60 or not name[0].isalpha():
+            return False
+        return all(c.isalpha() or c in NAME_ALLOWED for c in name)
 
 if __name__ == "__main__":
     # db = Database("users.db")
