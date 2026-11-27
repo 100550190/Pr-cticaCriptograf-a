@@ -173,7 +173,6 @@ class CipherEntity:
         Verifica con la clave pública, devuelve falso si falla al 
         captar una excepción
         """
-        print(public_key, type(public_key))
         try: # Verifica con la clave publica, excepcion si falla
             padd = padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH)
             public_key.verify(signature, data,padd, hashes.SHA256())
