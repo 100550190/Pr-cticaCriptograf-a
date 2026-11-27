@@ -36,11 +36,13 @@ def simular_intercambio():
 
     # CREAMOS EL CERTIFICADO DE LOS CLIENTES REALES
     
-    alicia_csr = alicia.generate_csr()
-    benito_csr = benito.generate_csr()
+    alicia_csr = alicia.generate_csr(autoridad_global)
+    benito_csr = benito.generate_csr(autoridad_global)
 
-    alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
-    benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
+    if alicia_csr:
+        alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
+    if benito_csr:
+        benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
 
     # EL ATACANTE QUIERE ENVIARLE UN MENSAJE A BENITO HACIENDOSE PASAR POR ALICIA
     # CREA UN CERTIFICADO FALSO (NO TIENE LA FIRMA DE LA CA)

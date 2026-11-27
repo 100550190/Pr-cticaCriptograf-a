@@ -19,9 +19,21 @@ class CertificateAuthority(CipherEntity):
         self.ca_set_up()
 
     def ca_set_up(self):
+        """
+        Configura inicialmente la Autoridad de Certificado
+        """
+        print(f"La Autoridad de Certificado se está configurando...")
         (self.private_path_certificate / "serial_numbers").mkdir(parents=True, exist_ok=True)
         (self.private_path_certificate / "crl").mkdir(parents=True, exist_ok=True)
-        self.generate_certificate()
+        if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
+            self.generate_certificate()
+        else:
+            try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo
+                self.cer_verify_revoked(self.get_certificate(self.id_entity), self)
+                print(f"La entidad {self.name} ya tiene un certificado válido")
+            except:
+                self.generate_certificate()
+                print(f"La Autoridad de Certificado ha generado un certificado autofirmado")
 
     def generate_certificate(self):
         """

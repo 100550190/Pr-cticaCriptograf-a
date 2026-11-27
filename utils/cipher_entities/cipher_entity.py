@@ -308,10 +308,11 @@ class CipherEntity:
             print("El certificado emisor ha caducado, no es correcto o no es la CA")
         return True
 
-    def generate_csr(self):
+    def generate_csr(self, ca):
         """
         Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
         """
+        print(f"Generando CSR de la entidad {self.name}...")
         private_key = self.get_own_key()
         
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, self.name)]) # Establece el common name del certificado
@@ -324,9 +325,10 @@ class CipherEntity:
             return csr
         else:
             try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo
-                self.cer_verify_revoked(self.get_certificate(self.id_entity))
+                self.cer_verify_revoked(self.get_certificate(self.id_entity), ca)
                 print(f"La entidad {self.name} ya tiene un certificado válido")
             except:
+                print("PANFAP")
                 return csr
 
                     

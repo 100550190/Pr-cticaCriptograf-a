@@ -32,11 +32,12 @@ def simular_intercambio():
 
     # INSTANCIAMOS LA CA Y CREAMOS LOS CERTIFICADOS DE CADA CLIENTE
 
-    alicia_csr = alicia.generate_csr()
-    benito_csr = benito.generate_csr()
-
-    alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
-    benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
+    alicia_csr = alicia.generate_csr(autoridad_global)
+    benito_csr = benito.generate_csr(autoridad_global)
+    if alicia_csr:
+        alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
+    if benito_csr:
+        benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
 
     # BENITO LE ENVÍA EL CERTIFICADO A ALICIA ANTES DE COMENZAR
     with open(alicia_channel, "w") as f:
