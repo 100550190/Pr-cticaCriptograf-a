@@ -248,7 +248,7 @@ class CipherEntity:
             return False
 
         # Si el certificado de la CA está caducado, no aceptamos certificados firmados por él
-        if not c_a.verify_validity(ca_cert):
+        if not c_a.cer_verify_validity(ca_cert):
             return False
         return True
     
@@ -277,11 +277,11 @@ class CipherEntity:
                 if not crl.is_signature_valid(ca_cert.public_key()): # Si la firma de la CRL no corresponde a la public key del CA, es falso
                     raise InvalidSignature("La firma de la CRL no es válida")
                 
-                if crl.next_update_utc < datetime.datetime.now(datetime.timezone.utc) < crl.last_update_utc: # Si la CRL ha expirado, no se debe usar para comprobar
+                if crl.next_update_utc < datetime.now(timezone.utc) < crl.last_update_utc: # Si la CRL ha expirado, no se debe usar para comprobar
                     raise ValueError("La CRL está caducada o aún no ha entrado en vigor")
                 
                 if crl.get_revoked_certificate_by_serial_number(certificate.serial_number): # Este método comprueba directamente el SN del certificado con CRL
-                    raise ValueError("El certificado está revocado")
+                    raise ValueError(f"El certificado de {certificate.subject} está revocado")
                 return True
         except FileNotFoundError:
             return True
@@ -290,20 +290,12 @@ class CipherEntity:
         """
         Verifica que un certificado sea válido recurriendo a las funciones de verificación auxiliares
         """
-        try:
-            self.cer_verify_signature(certificate, ca) # FIRMA
-        except InvalidSignature as e:
-            print(e)
+        self.cer_verify_signature(certificate, ca) # FIRMA
         if not self.cer_verify_serial_number(certificate, ca, sender_id): # ID CERT
             print("El número de serie del certificado no corresponde con el número de serie almacenado.")
         if not self.cer_verify_validity(certificate): # VALIDEZ
             print("El certificado está caducado o no ha entrado en vigor.")
-        try:
-            self.cer_verify_revoked(certificate, ca) # REVOCADO
-        except InvalidSignature as e:
-            print(e)
-        except ValueError as e:
-            print(e)
+        self.cer_verify_revoked(certificate, ca) # REVOCADO
         if not self.cer_verify_identity(certificate, sender_name): # SAN
             print("El nombre del emisor no coincide con el SAN del certificado")
         if not self.cer_verify_chain(certificate, ca): # CADENA

@@ -145,7 +145,7 @@ class CertificateAuthority(CipherEntity):
 
         crl_path = self.private_path_certificate/self.name/"crl.pem" 
         if crl_path.exists(): # Hay que comprobar si existe un CRL actualmente
-            with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
+            with open(self.private_path_certificate/"crl.pem", "rb") as f:
                 old_crl = x509.load_pem_x509_crl(f.read()) # Si existe, se carga
         else:
             old_crl = None # Si no existe se define a None para crearlo más adelante
@@ -161,130 +161,8 @@ class CertificateAuthority(CipherEntity):
 
         # Se crea el nuevo CRL firmando con la llave privada de la CA
         new_crl = builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
-        with open(self.private_path_certificate/self.name/"crl.pem", "wb") as f: # Y se guarda
+        with open(self.private_path_certificate/"crl/crl.pem", "wb") as f: # Y se guarda
             f.write(new_crl.public_bytes(encoding=serialization.Encoding.PEM))
-
-    def verify_signature(self, cert: x509.Certificate):
-        """
-        Verifica que la firma del certificado sea válida con la clave pública de la CA
-        """
-        ca_cert = self.get_certificate(self.id_entity) # Se carga el certificado de la CA
-
-        try:
-            # Usando la clave pública del certificado de la CA, se veritica la firma del certificado
-            ca_cert.public_key().verify(cert.signature,
-            cert.tbs_certificate_bytes, # "tbs_certificate_bytes" son todos los datos del certificado firmados
-            padding.PKCS1v15(),cert.signature_hash_algorithm,) # Padding y algoritmo de hash usados en la firma
-            return True
-        except InvalidSignature:
-            raise ValueError("La firma del certificado ha sido alterada o no corresponde al dueño del certificado.") 
-
-    def verify_validity(self, certificate: x509.Certificate):
-        """
-        Verifica que si certificado ha caducado, si aún no ha entrado en vigor o si es válido
-        """
-        now = datetime.datetime.now(datetime.timezone.utc) # Se compara con el instante actual
-        if certificate.not_valid_before_utc <= now <= certificate.not_valid_after_utc:
-            return True
-        return False
-
-    def verify_identity(self, certificate: x509.Certificate, hostname: str):
-        """
-        Verifica que la identidad del host coincide con la del dueño del certificado
-        """
-        try: # Usamos try - except por si acaso el certificado se creó sin SAN
-            # Este método es para obtener el SAN
-            san = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-
-            # Obtenemos todos los DNS del SAN
-            dns_names = [name.lower() for name in san.get_values_for_type(x509.DNSName)]
-
-            if hostname.lower() in dns_names: # Comprobamos si el nombre del host coincide
-                return True
-            return False
-        except x509.ExtensionNotFound:
-            return False
-
-    def verify_chain(self, certificate: x509.Certificate):
-        """
-        Verifica que el certificado ha sido emitodo por la Autoridad de Certifiado con un certificado válido
-        """
-        ca_cert: x509.Certificate = self.load_ca_certificate()
-        if certificate.issuer != ca_cert.subject: # Si el emisor del certificado no es la CA, no es válido
-            return False
-        try:
-            # Extrae la extensión BasicConstraints, que contiene la información sobre si un certificado pertenece o no a una CA
-            constraints = ca_cert.extensions.get_extension_for_class(x509.BasicConstraints).value
-
-            # Extrae la extensión KeyUsage, que contiene la información sobre qué acciones tiene permitido hacer un certificado.
-            usage = ca_cert.extensions.get_extension_for_class(x509.KeyUsage).value
-
-            # Si el certificado no pertence a una CA o no tiene permitido firmar otros certificados
-            if not constraints.ca or not usage.key_cert_sign: 
-                return False
-        except x509.ExtensionNotFound:
-            return False
-
-        # Si el certificado de la CA está caducado, no aceptamos certificados firmados por él
-        if not self.verify_validity(ca_cert):
-            return False
-        return True
-    
-    def verify_serial_number(self, certificate: x509.Certificate, client: Client):
-        """
-        Verifica que el número de serie del certificado corresponde con el número de serie del certificado activo del cliente
-        """
-        with open(self.private_path_certificate / "serial_numbers" / f"{client.id}.pem", "r") as f:
-            issued_serial = int(f.read())
-        
-        serial = certificate.serial_number # Compara directamente el número serial guardado con el número del certificado
-        if serial == issued_serial:
-            return True
-        return False
-
-    def verify_revoked(self, certificate: x509.Certificate):
-        """
-        Verifica sin un certificado ha sido revocado por la CA
-        """
-        with open(self.private_path_certificate/self.name/"crl.pem", "rb") as f:
-            crl = x509.load_pem_x509_crl(f.read()) # CRL es un objeto de la libería x509 que guarda números de serie revocados
-        ca_cert = self.get_certificate(self.id_entity)
-
-        if not crl.is_signature_valid(ca_cert.public_key()): # Si la firma de la CRL no corresponde a la public key del CA, es falso
-            raise InvalidSignature("La firma de la CRL no es válida")
-        
-        if crl.next_update_utc < datetime.datetime.now(datetime.timezone.utc) < crl.last_update_utc: # Si la CRL ha expirado, no se debe usar para comprobar
-            raise ValueError("La CRL está caducada o aún no ha entrado en vigor")
-        
-        if crl.get_revoked_certificate_by_serial_number(certificate.serial_number): # Este método comprueba directamente el SN del certificado con CRL
-            raise ValueError("El certificado está revocado")
-        return True
-
-    def validate_certificate(self, certificate: x509.Certificate, client: Client):
-        """
-        Verifica que un certificado sea válido recurriendo a las funciones de verificación auxiliares
-        """
-        try:
-            self.verify_signature(certificate) # FIRMA
-        except InvalidSignature as e:
-            print(e)
-        if not self.verify_serial_number(certificate, client): # ID CERT
-            print("El número de serie del certificado no corresponde con el número de serie almacenado.")
-        if not self.verify_validity(certificate): # VALIDEZ
-            print("El certificado está caducado o no ha entrado en vigor.")
-        try:
-            self.verify_revoked(certificate) # REVOCADO
-        except InvalidSignature as e:
-            print(e)
-        except ValueError as e:
-            print(e)
-        if not self.verify_identity(certificate, client.name): # SAN
-            print("El nombre del emisor no coincide con el SAN del certificado")
-        if not self.verify_chain(certificate): # CADENA
-            print("El certificado emisor ha caducado, no es correcto o no es la CA")
-        return True
-
-
 
 if __name__ == "__main__":
     pass
