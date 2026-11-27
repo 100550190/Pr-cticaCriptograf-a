@@ -91,9 +91,13 @@ class CipherEntity:
         """
         Busca en el canal privado el certificado de una entidad
         """
-        with open(self.private_path_certificate / f"{id_entity}.pem", "rb") as f:
-            certificate = x509.load_pem_x509_certificate(f.read())
-        return certificate
+        try:
+            with open(self.private_path_certificate / f"{id_entity}.pem", "rb") as f:
+                certificate = x509.load_pem_x509_certificate(f.read())
+            return certificate
+        except:
+            print(f"La entidad {self.name} no tiene un certificado")
+            return None
 
     def get_certificate_bytes(self, id_entity):
         """
@@ -309,14 +313,24 @@ class CipherEntity:
         Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
         """
         private_key = self.get_own_key()
-
+        
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, self.name)]) # Establece el common name del certificado
 
         csr =   x509.CertificateSigningRequestBuilder().subject_name(subject # Añade el common name
                 ).add_extension(x509.SubjectAlternativeName([x509.DNSName(self.name)]), critical = False # Añade SAN y el nombre dentro
                 ).sign(private_key, hashes.SHA256()) # Lo firma con la clave privada
+        # Si no tiene certificado o el certificado que tiene ya no es válido, pide otro
+        if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
+            return csr
+        else:
+            try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo
+                self.cer_verify_revoked(self.get_certificate(self.id_entity))
+                print(f"La entidad {self.name} ya tiene un certificado válido")
+            except:
+                return csr
 
-        return csr
+                    
+
 
 if __name__ == "__main__":
     cipher = CipherEntity()

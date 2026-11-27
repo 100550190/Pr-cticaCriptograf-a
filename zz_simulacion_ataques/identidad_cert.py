@@ -7,6 +7,7 @@ from utils.cipher_entities.certificate_authority import CertificateAuthority
 from utils.cipher_entities.cipher_entity import BASE_DIR
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 import datetime
 
 from pathlib import Path
@@ -29,10 +30,7 @@ def simular_intercambio():
     benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
     server = Server()
 
-    # INSTANCIAMOS AL ATACANTE
-    fake_client = Client("Fake", "d38b932d-eaff-42a8-8d11-0fdccba884f5")
-
-    alicia_channel = public_channel / f"{fake_client.id_entity}.json"
+    alicia_channel = public_channel / f"{alicia.id_entity}.json"
     benito_channel = public_channel / f"{benito.id_entity}.json"
     server_channel = public_channel / f"{server.id_entity}.json"
 
@@ -52,6 +50,7 @@ def simular_intercambio():
     fake_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Alicia"),])
     ca_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Trusted CA"),]) # SE HACE PASAR POR LA CA
 
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     fake_client_cert = x509.CertificateBuilder(
             ).subject_name(fake_name).issuer_name(ca_name).public_key(alicia.get_public_key()
             ).serial_number(x509.random_serial_number()).not_valid_before(now
@@ -67,57 +66,24 @@ def simular_intercambio():
                 crl_sign=True,
                 encipher_only=False,
                 decipher_only=False,), critical= True
-            ).sign(fake_client.get_own_key(), hashes.SHA256())
+            ).sign(private_key, hashes.SHA256())
 
-    # BENITO LE ENVÍA EL CERTIFICADO A "ALICIA" ANTES DE COMENZAR
-    with open(alicia_channel, "w") as f:
-        f.write(json.dumps(benito.get_certificate_bytes(benito.id_entity)))
+    ### EL ATACANTE ENVÍA DIRECTAMENTE LA COMUNICACIÓN
 
-    # ANTES DE ENVIAR, "ALICIA" LO RECIBE Y LO COMPRUEBA
+    cert_pem = fake_client_cert.public_bytes(serialization.Encoding.PEM).decode("utf-8")
 
-    with open(alicia_channel, "r") as f:
-        benito_pem = json.load(f)
-    benito_cert = fake_client.read_certificate_bytes(benito_pem)
-
-    try:
-        if not alicia.validate_certificate(benito_cert, autoridad_global, benito.name, benito.id_entity):
-            raise ValueError("El certificado de Benito no es bueno!")
-        else:
-            print("El certificado de Benito es válido")
-    except Exception as e:
-            print(e)
-            os.remove(alicia_channel)
-            os.remove(benito_channel)
-            os.remove(server_channel)
-            return
-
-    benito_public_key = benito_cert.public_key()
-    
-    # "ALICIA" CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
-    session_key = fake_client.session_key()
-    encrypted_session_key = fake_client.encrypt_session_key(session_key=session_key,
-                                                       reciever_public_key=benito_public_key)
-
-    # "ALICIA" CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
-    
-    event = fake_client.event_creation("A","2026-11-21 20:00", "Socorro PS") 
-    associated_data,nonce,encrypted_text = fake_client.encrypt_message(session_key=session_key,
-                                                                                        id_receiver=benito.id_entity,
-                                                                                        event=event)
-
-    data = associated_data + encrypted_session_key + nonce + encrypted_text
-    signature = fake_client.sign_data(data)
-
-    message_fake = fake_client.get_final_message(encrypted_session_key=encrypted_session_key,
-                                       id_receiver=benito.id_entity,
-                                       nonce=nonce,
-                                       encrypted_text=encrypted_text,
-                                       signature=signature)
-
-    message_fake["certificate"] = fake_client_cert.public_bytes(serialization.Encoding.PEM).decode("utf-8")
+    message = { # Preparar la informacion para el receptor
+                    "sender": "cosasalazar",
+                    "receiver": "cosas al azar",
+                    "encrypted_key": "cosas al azar",
+                    "nonce": "cosas cosas al azaaaar",
+                    "encrypted_text": "fapinfisanpif",
+                    "signature": "galkngkla",
+                    "certificate": cert_pem
+                }
 
     with open(server_channel, "w") as f:
-        f.write(json.dumps(message_fake))
+        f.write(json.dumps(message))
 
     ### ESTO SE ES POSIBLE PORQUE LOS ALGORITMOS QUE USA EL PROGRAMA NO SON PRIVADOS 
     
@@ -128,9 +94,6 @@ def simular_intercambio():
     with open(server_channel, "r") as f:
         public_message = json.load(f)
 
-    with open(benito_channel, "w") as f:
-        f.write(json.dumps(message_fake))
-
     # EL SERVIDOR COMPRUEBA EL CERTIFICADO DE ALICIA SIN INTENTAR LEER EL MENSAJE PARA NO ENVIARLO SI NO ES VALIDO
 
     alicia_pem = public_message["certificate"]
@@ -138,20 +101,18 @@ def simular_intercambio():
 
     try: 
         if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
-                raise ValueError("El certificado de Alicia no es bueno!!")
+            raise ValueError("El certificado de Alicia no es bueno!!")
         else:
             print("El certificado de Alicia es bueno!!!")
     except ValueError as e:
         print(e)
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
         os.remove(server_channel)
         return
 
     # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
 
     with open(benito_channel, "w") as f:
-            f.write(json.dumps(message_fake))
+            f.write(json.dumps(message))
     
     print("########## Mensaje en tránsito de Servidor a Benito: ##########\n")
 
