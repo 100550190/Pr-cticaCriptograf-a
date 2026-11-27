@@ -47,6 +47,12 @@ class Client(CipherEntity):
                     "signature": self.b64e(signature)
                 }
     def decrypt_message(self, message):
+        """
+        Descifra el mensaje y verifica la firma. Descompone el JSON
+        en cada uno de sus campos, comprueba el ID esperado, la firma,
+        utiliza la clave pública para descifrar. Devuelve el mensaje
+        descifrado y la clave de sesión
+        """
         cert = self.read_certificate_bytes(message["certificate"])
         public_key = cert.public_key()
         id = message["sender"] # Lee la informacion
@@ -66,7 +72,30 @@ class Client(CipherEntity):
             text = AESGCM(session_key).decrypt(nonce, encrypted_text, data) # Desencripta AES
         except InvalidTag:
             raise ValueError("Mensaje modificado.")
-        return json.loads(text)
+        return session_key,json.loads(text)
+
+    def decrypt_session_message(self, s_message, public_key, session_key):
+        # s_message = {
+        #     "signature": signature_b,
+        #     "nonce": nonce,
+        #     "associated_data": associated_data,
+        #     "message": benito_encrypted,
+        #   }
+        associated_data = s_message["associated_data"]
+        signature_b = s_message["signature_b"]
+        nonce = s_message["nonce"]
+        msg = s_message["message"]
+
+        
+        if not self.verify(associated_data + nonce + msg, signature_b, public_key):
+            raise ValueError("Firma inválida.") # Si la firma no coincide, fuera
+
+        try:
+            text = AESGCM(session_key).decrypt(nonce, msg, associated_data) # Desencripta AES
+        except InvalidTag:
+            raise ValueError("Mensaje modificado.")
+        return session_key,json.loads(text)
+        
 
     def event_creation(self, organizer, date, place):
         """

@@ -25,8 +25,9 @@ class CipherEntity:
         self.name = name 
         self.private_path_keys = BASE_DIR / "private_channel" / self.name / "private_keys"
         self.private_path_certificate = BASE_DIR / "private_channel" / self.name / "certificates"
+        self.private_path_app = BASE_DIR / "private_channel" / self.name / "SafeTogether"
         self.public_path_keys = BASE_DIR / "public_channel" / "public_keys"
-
+    
     # MÉTODOS GENERALES
     def b64e(self,data):
         """Permite pasar de texto a bytes"""
