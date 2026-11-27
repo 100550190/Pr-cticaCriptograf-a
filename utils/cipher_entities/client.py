@@ -81,10 +81,10 @@ class Client(CipherEntity):
         #     "associated_data": associated_data,
         #     "message": benito_encrypted,
         #   }
-        associated_data = s_message["associated_data"]
-        signature_b = s_message["signature_b"]
-        nonce = s_message["nonce"]
-        msg = s_message["message"]
+        associated_data = self.b64d(s_message["associated_data"])
+        signature_b = self.b64d(s_message["signature"])
+        nonce = self.b64d(s_message["nonce"])
+        msg = self.b64d(s_message["message"])
 
         
         if not self.verify(associated_data + nonce + msg, signature_b, public_key):

@@ -45,6 +45,7 @@ class CipherEntity:
         """
         self.private_path_keys.mkdir(parents=True, exist_ok=True)
         self.private_path_certificate.mkdir(parents=True, exist_ok=True)
+        self.private_path_app.mkdir(parents=True, exist_ok=True)
 
         if not (self.private_path_keys / f"{id_entity}.pem").exists():
             self.generate_keys(id_entity)
