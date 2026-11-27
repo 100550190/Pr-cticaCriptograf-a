@@ -47,7 +47,7 @@ class Client(CipherEntity):
                     "signature": self.b64e(signature)
                 }
     def decrypt_message(self, message):
-
+        public_key = self.read_certificate_bytes(message["certificate"]).public_key()
         id = message["sender"] # Lee la informacion
         encrypted_key = self.b64d(message["encrypted_key"])
         nonce = self.b64d(message["nonce"])
@@ -57,7 +57,7 @@ class Client(CipherEntity):
 
         if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
             raise ValueError("El mensaje va dirigido a otro usuario.")
-        if not self.verify(id, data + encrypted_key + nonce + encrypted_text, signature):
+        if not self.verify(data + encrypted_key + nonce + encrypted_text, signature, public_key):
             raise ValueError("Firma inválida.") # Si la firma no coincide, fuera
 
         session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES

@@ -79,12 +79,12 @@ class CipherEntity:
 
     # OBTENCIÓN DE INFORMACIÓN
 
-    def get_receiver_key(self, public_info):
+    def get_public_key(self):
         """
         Busca en el canal público la clave pública del destinatario
         """
 
-        with open(self.public_path_keys / f"{public_info}.pem", "rb") as f:
+        with open(self.public_path_keys / f"{self.id_entity}.pem", "rb") as f:
             public_key = serialization.load_pem_public_key(f.read())
         return public_key
 
@@ -170,14 +170,14 @@ class CipherEntity:
 
         return signed
 
-    def verify(self, id, data, signature) -> bool:
+    def verify(self, data, signature, public_key) -> bool:
         """
         Verifica con la clave pública, devuelve falso si falla al 
         captar una excepción
         """
         try: # Verifica con la clave publica, excepcion si falla
             padd = padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH)
-            self.get_receiver_key(id).verify(signature, data,padd, hashes.SHA256())
+            public_key.verify(signature, data,padd, hashes.SHA256())
             return True
         except InvalidSignature:
             return False

@@ -47,11 +47,18 @@ def simular_intercambio():
     with open(alicia_channel, "r") as f:
         benito_pem = json.load(f)
     benito_cert = alicia.read_certificate_bytes(benito_pem)
-
-    if not alicia.validate_certificate(benito_cert, autoridad_global, benito.name, benito.id_entity):
-        raise ValueError("El certificado de Benito no es bueno!")
-    else:
-        print("El certificado de Benito es bueno!!")
+    try:
+        if not alicia.validate_certificate(benito_cert, autoridad_global, benito.name, benito.id_entity):
+            raise ValueError("El certificado de Benito no es bueno!")
+        else:
+            print("El certificado de Benito es válido")
+    except Exception as e:
+        print(e)
+        os.remove(alicia_channel)
+        os.remove(benito_channel)
+        os.remove(server_channel)
+        return
+         
 
     benito_public_key = benito_cert.public_key()
     
@@ -89,9 +96,6 @@ def simular_intercambio():
     with open(server_channel, "r") as f:
         public_message = json.load(f)
 
-    os.remove(server_channel)
-
-
     with open(benito_channel, "w") as f:
         f.write(json.dumps(message_alicia))
 
@@ -99,11 +103,18 @@ def simular_intercambio():
 
     alicia_pem = public_message["certificate"]
     alicia_cert = server.read_certificate_bytes(alicia_pem)
-
-    if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
-            raise ValueError("El certificado de Alicia no es bueno!!")
-    else:
-        print("El certificado de Alicia es bueno!!!")
+    
+    try:
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+                raise ValueError("El certificado de Alicia no es válido")
+        else:
+            print("El certificado de Alicia es válido")
+    except Exception as e:
+        print(e)
+        os.remove(alicia_channel)
+        os.remove(benito_channel)
+        os.remove(server_channel)
+        return
 
     # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
 
@@ -123,11 +134,18 @@ def simular_intercambio():
 
     alicia_pem = public_message["certificate"]
     alicia_cert = benito.read_certificate_bytes(alicia_pem)
-
-    if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
-        raise ValueError("El certificado de Alicia no es bueno!!")
-    else:
-        print("El certificado de Alicia es bueno!!!")
+    
+    try:
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+            raise ValueError("El certificado de Alicia no es válido")
+        else:
+            print("El certificado de Alicia es válido")
+    except Exception as e:
+        print(e)
+        os.remove(alicia_channel)
+        os.remove(benito_channel)
+        os.remove(server_channel)
+        return
 
     mensaje_recibido = benito.decrypt_message(public_message)
 
@@ -136,6 +154,7 @@ def simular_intercambio():
 
     os.remove(alicia_channel)
     os.remove(benito_channel)
+    os.remove(server_channel)
 
 if __name__ == "__main__":
     simular_intercambio()
