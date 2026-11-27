@@ -195,7 +195,8 @@ def simular_intercambio():
 
     session_key, msg = alicia.decrypt_session_message(s_message=public_message,
                                                       public_key=benito_cert.public_key(),
-                                                      session_key=session_key_b)
+                                                      session_key=session_key_b,
+                                                      session_id=session_id)
     
     print(msg)
     

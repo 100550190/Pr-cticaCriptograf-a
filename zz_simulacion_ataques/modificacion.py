@@ -73,7 +73,7 @@ def simular_intercambio():
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
     
     event = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
-    associated_data,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
+    associated_data,nonce,encrypted_text, id_session = alicia.encrypt_message(session_key=session_key,
                                                                                         id_receiver=benito.id_entity,
                                                                                         event=event)
 
@@ -82,6 +82,7 @@ def simular_intercambio():
 
     message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
                                        id_receiver=benito.id_entity,
+                                       session_id=id_session,
                                        nonce=nonce,
                                        encrypted_text=encrypted_text,
                                        signature=signature)
