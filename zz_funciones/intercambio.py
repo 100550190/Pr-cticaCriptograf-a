@@ -2,6 +2,7 @@
 ################## SIMULACIÓN 1: INTERCAMBIO INFO
 
 from utils.cipher_entities.client import Client
+from utils.cipher_entities.server import Server
 from utils.cipher_entities.certificate_authority import CertificateAuthority
 from utils.cipher_entities.cipher_entity import BASE_DIR
 
@@ -13,7 +14,8 @@ import os
 import time
 
 """BASE_DIR = Path(__file__).resolve().parent"""
-public_channel = BASE_DIR / "zz - funciones" / "public_channel"
+public_channel = BASE_DIR / "public_channel" / "messages"
+public_channel.mkdir(parents=True, exist_ok=True)
 
 autoridad_global = CertificateAuthority() # Hardcodeo de nombre e id por ahora
 
@@ -22,6 +24,11 @@ def simular_intercambio():
     # INSTANCIAMOS DOS CLIENTES QUE QUIEREN COMUNICARSE
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
+    server = Server()
+
+    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+    benito_channel = public_channel / f"{benito.id_entity}.json"
+    server_channel = public_channel / f"{server.id_entity}.json"
 
     # INSTANCIAMOS LA CA Y CREAMOS LOS CERTIFICADOS DE CADA CLIENTE
 
@@ -31,17 +38,27 @@ def simular_intercambio():
     alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
     benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
 
-    # ANTES DE ENVIAR, ALICIA COMPRUEBA EL CERTIFICADO DE BENITO
+    # BENITO LE ENVÍA EL CERTIFICADO A ALICIA ANTES DE COMENZAR
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(benito.get_certificate_bytes(benito.id_entity)))
+
+    # ANTES DE ENVIAR, ALICIA LO RECIBE Y LO COMPRUEBA
+
+    with open(alicia_channel, "r") as f:
+        benito_pem = json.load(f)
+    benito_cert = alicia.read_certificate_bytes(benito_pem)
 
     if not alicia.validate_certificate(benito_cert, autoridad_global, benito.name, benito.id_entity):
         raise ValueError("El certificado de Benito no es bueno!")
     else:
         print("El certificado de Benito es bueno!!")
+
+    benito_public_key = benito_cert.public_key()
     
     # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
     session_key = alicia.session_key()
     encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
-                                                       reciever_id=benito.id_entity
+                                                       reciever_public_key=benito_public_key
                                                         )
 
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
@@ -62,13 +79,38 @@ def simular_intercambio():
 
     message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
 
-    public_channel.mkdir(parents=True, exist_ok=True)
-
-    benito_channel = public_channel / f"{benito.id_entity}.json"
-    with open(benito_channel, "w") as f:
+    with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
     
     print("########## Mensaje en tránsito: ##########\n")
+
+    ## EL SERVIDOR ESTÁ A LA ESPERA DE INTERCEPTAR UN MENSAJE EN EL CANAL PÚBLICO
+    time.sleep(2)
+    with open(server_channel, "r") as f:
+        public_message = json.load(f)
+
+    os.remove(server_channel)
+
+
+    with open(benito_channel, "w") as f:
+        f.write(json.dumps(message_alicia))
+
+    # EL SERVIDOR COMPRUEBA EL CERTIFICADO DE ALICIA SIN INTENTAR LEER EL MENSAJE PARA NO ENVIARLO SI NO ES VALIDO
+
+    alicia_pem = public_message["certificate"]
+    alicia_cert = server.read_certificate_bytes(alicia_pem)
+
+    if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+            raise ValueError("El certificado de Alicia no es bueno!!")
+    else:
+        print("El certificado de Alicia es bueno!!!")
+
+    # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
+
+    with open(benito_channel, "w") as f:
+            f.write(json.dumps(message_alicia))
+    
+    print("########## Mensaje en tránsito de Servidor a Benito: ##########\n")
 
     
     # BENITO ESTÁ A LA ESPERA DE RECIBIR UN MENSAJE EN EL CANAL PÚBLICO  
@@ -77,8 +119,6 @@ def simular_intercambio():
     with open(benito_channel,"r") as f:
         public_message = json.load(f)  
 
-
-    os.remove(public_channel)
     # BENITO VeERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
     alicia_pem = public_message["certificate"]
@@ -93,6 +133,9 @@ def simular_intercambio():
 
     # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
     print(json.dumps(mensaje_recibido, indent=2))
+
+    os.remove(alicia_channel)
+    os.remove(benito_channel)
 
 if __name__ == "__main__":
     simular_intercambio()

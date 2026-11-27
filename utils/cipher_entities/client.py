@@ -17,11 +17,10 @@ class Client(CipherEntity):
         super().__init__(id_entity=id_client, name=name)
         self.set_up(id_client)
 
-    def encrypt_session_key(self, session_key, reciever_id):
+    def encrypt_session_key(self, session_key, reciever_public_key):
         """
         Cifrado de la clave de sesión mediante RSA.
         """
-        reciever_public_key = self.get_receiver_key(reciever_id)
         encrypted_key = reciever_public_key.encrypt( # Encripta la llave AES
             session_key, padding.OAEP(padding.MGF1(hashes.SHA256()),
             hashes.SHA256(), None))
