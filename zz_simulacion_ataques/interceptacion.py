@@ -3,6 +3,7 @@
 
 from utils.cipher_entities.client import Client
 from utils.cipher_entities.server import Server
+from utils.cipher_entities.attacker import Attacker
 from utils.cipher_entities.certificate_authority import CertificateAuthority
 from utils.cipher_entities.cipher_entity import BASE_DIR
 
@@ -22,12 +23,14 @@ autoridad_global = CertificateAuthority() # Hardcodeo de nombre e id por ahora
 def simular_intercambio():
 
     # INSTANCIAMOS DOS CLIENTES QUE QUIEREN COMUNICARSE
+    # LAS CLAVES POR DEFECTO DE CADA CLIENTE ES "PASSWORD" POR SIMPLICIDAD PERO SE PUEDE CAMBIAR
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
     server = Server()
 
     # INSTANCIAMOS AL CLIENTE FALSO (SE HACE PASAR POR BENITO)
-    fake_client = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
+    # EL CLIENTE NO SABE LA CONTRASEÑA DE BENITO (CLIENTE USA "password" y ATTACKER "password123")
+    fake_client = Attacker("Fake_Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
 
     alicia_channel = public_channel / f"{alicia.id_entity}.json"
     benito_channel = public_channel / f"{benito.id_entity}.json"
@@ -115,12 +118,11 @@ def simular_intercambio():
                 message = fake_client.decrypt_message(public_message)
                 os.remove(server_channel)
                 print("¡El atacante ha conseguido descifrar el mensaje!")
-                ### POR AHORA ESTA SIMULACION FALLA (EL ATACANTE COSIGUE DESCIFRAR EL MENSAJE)
-                ### PORQUE AL PONER EL MISMO ID PARA DOS INSTANCIAS DE CLASE CLIENT
-                ### Y AL HABER HARDCODEADO LA CONTRASEÑA, SI TIENE LA CLAVE PRIVADA
                 return
             except Exception as e:
                 print(e)
+                print("El atacante no ha conseguido descifrar el mensaje")
+                # SOLO PUEDE CONSEGUIR DESCRIFRARLO POR FUERZA BRUTA, ADIVINANDO LA CONTRASEÑA DE BENITO
                 os.remove(server_channel)
                 return
     except Exception as e:

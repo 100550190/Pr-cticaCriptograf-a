@@ -14,7 +14,6 @@ from cryptography import x509
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-
 class CipherEntity:
     """
     Clase padre para las distintas posibles entidades: cliente, servidor y entidad
@@ -119,7 +118,6 @@ class CipherEntity:
         with open(self.private_path_keys / f"{self.id_entity}.pem", "rb") as f:
             private_key = serialization.load_pem_private_key(f.read(), b"password")
         return private_key
-
     
     def session_key(self):
         """
