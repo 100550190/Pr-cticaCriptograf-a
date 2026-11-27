@@ -16,6 +16,7 @@ class Client(CipherEntity):
     def __init__(self, name, id_client):
         super().__init__(id_entity=id_client, name=name)
         self.set_up(id_client)
+        self.prev_sessions = set()
 
     def encrypt_session_key(self, session_key, reciever_public_key):
         """
@@ -26,6 +27,32 @@ class Client(CipherEntity):
             hashes.SHA256(), None))
         return encrypted_key
 
+    def encrypt_message(self, 
+                        session_key,
+                        id_receiver, 
+                        event) -> str:
+        """
+        Devuelve el mensaje encriptado en forma de string.
+
+        En primer lugar, el mensaje será encriptado utilizando AESGCM, un método de cifrado
+        simétrico seguro que utilizará la clave simétrica de sesión recién generada. Para ello, se requieren:
+
+            1. Un número pseudoaleatorio (os.urandom cumple esta función).
+            2. El texto a cifrar.
+            3. AAD.
+
+        IMPORTANTE: c) ¿Por qué no debe reutilizarse un nonce con la misma clave? Compare
+        brevemente AES-GCM con CBC y con Fernet.
+        """
+
+        nonce = os.urandom(12)
+        session_id = os.urandom(12) 
+        self.prev_sessions.add(session_id)
+        associated_data = f"{self.id_entity}|{id_receiver}|{self.b64e(session_id)}".encode("utf-8") # Identificacion de quien y a quien
+        encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
+
+        return associated_data,nonce,encrypted_text,session_id
+    
     def decrypt_session_key(self, encrypted_key):
         """
         Descifrado de la clave encriptada en el mensaje inicial que establece
@@ -37,10 +64,11 @@ class Client(CipherEntity):
 
         return pr_key.decrypt(encrypted_key, padd)
 
-    def get_final_message(self,id_receiver, encrypted_session_key,nonce, encrypted_text, signature):
+    def get_final_message(self,id_receiver,session_id, encrypted_session_key,nonce, encrypted_text, signature):
         return { # Preparar la informacion para el receptor
                     "sender": self.id_entity,
                     "receiver": id_receiver,
+                    "session_id": self.b64e(session_id),
                     "encrypted_key": self.b64e(encrypted_session_key),
                     "nonce": self.b64e(nonce),
                     "encrypted_text": self.b64e(encrypted_text),
@@ -53,6 +81,9 @@ class Client(CipherEntity):
         utiliza la clave pública para descifrar. Devuelve el mensaje
         descifrado y la clave de sesión
         """
+        if self.b64d(message["session_id"]) in self.prev_sessions:
+            raise ValueError("Ataque de replicación!")
+
         cert = self.read_certificate_bytes(message["certificate"])
         public_key = cert.public_key()
         id = message["sender"] # Lee la informacion
@@ -60,7 +91,7 @@ class Client(CipherEntity):
         nonce = self.b64d(message["nonce"])
         encrypted_text = self.b64d(message["encrypted_text"])
         signature = self.b64d(message["signature"])
-        data = f"{id}|{message["receiver"]}".encode("utf-8")
+        data = f"{id}|{message["receiver"]}|{message["session_id"]}".encode("utf-8")
 
         if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
             raise ValueError("El mensaje va dirigido a otro usuario.")
@@ -72,15 +103,23 @@ class Client(CipherEntity):
             text = AESGCM(session_key).decrypt(nonce, encrypted_text, data) # Desencripta AES
         except InvalidTag:
             raise ValueError("Mensaje modificado.")
+
+
+        # Si todas las comprobaciones han funcionado, el ID de sesión es correcto y se puede conservar
+        self.prev_sessions.add(self.b64d(message["session_id"]))
+
         return session_key,json.loads(text)
 
-    def decrypt_session_message(self, s_message, public_key, session_key):
+    def decrypt_session_message(self, s_message, public_key, session_key, session_id):
         # s_message = {
         #     "signature": signature_b,
         #     "nonce": nonce,
         #     "associated_data": associated_data,
         #     "message": benito_encrypted,
         #   }
+        if self.b64e(session_id) in self.prev_sessions:
+            raise ValueError("Ataque de replicación")
+        
         associated_data = self.b64d(s_message["associated_data"])
         signature_b = self.b64d(s_message["signature"])
         nonce = self.b64d(s_message["nonce"])
@@ -94,6 +133,8 @@ class Client(CipherEntity):
             text = AESGCM(session_key).decrypt(nonce, msg, associated_data) # Desencripta AES
         except InvalidTag:
             raise ValueError("Mensaje modificado.")
+
+        self.prev_sessions.add(self.b64e(session_id))
         return session_key,json.loads(text)
         
 

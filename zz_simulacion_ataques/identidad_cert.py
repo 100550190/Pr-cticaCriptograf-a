@@ -1,6 +1,7 @@
 
-################## SIMULACIÓN 1: INTERCAMBIO INFO
-
+"""
+Simulación X:¡
+"""
 from utils.cipher_entities.client import Client
 from utils.cipher_entities.server import Server
 from utils.cipher_entities.certificate_authority import CertificateAuthority
@@ -17,7 +18,6 @@ import json
 import os
 import time
 
-"""BASE_DIR = Path(__file__).resolve().parent"""
 public_channel = BASE_DIR / "public_channel" / "messages"
 public_channel.mkdir(parents=True, exist_ok=True)
 

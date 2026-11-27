@@ -22,6 +22,7 @@ autoridad_global = CertificateAuthority() # Hardcodeo de nombre e id por ahora
 def simular_intercambio():
 
     # INSTANCIAMOS DOS CLIENTES QUE QUIEREN COMUNICARSE
+
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
     server = Server()
@@ -71,19 +72,20 @@ def simular_intercambio():
 
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
     
-    event = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
-    associated_data,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
+    event_alicia = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
+    associated_data,nonce,encrypted_text,session_id_a = alicia.encrypt_message(session_key=session_key,
                                                                                         id_receiver=benito.id_entity,
-                                                                                        event=event)
+                                                                                        event=event_alicia)
 
     data = associated_data + encrypted_session_key + nonce + encrypted_text
     signature = alicia.sign_data(data)
 
     message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
-                                       id_receiver=benito.id_entity,
-                                       nonce=nonce,
-                                       encrypted_text=encrypted_text,
-                                       signature=signature)
+                                              session_id = session_id_a,
+                                              id_receiver=benito.id_entity,
+                                              nonce=nonce,
+                                              encrypted_text=encrypted_text,
+                                                signature=signature)
 
     message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
 
@@ -103,7 +105,7 @@ def simular_intercambio():
     alicia_cert = server.read_certificate_bytes(alicia_pem)
     
     try:
-        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not server.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
                 raise ValueError("El certificado de Alicia no es válido")
         else:
             print("El certificado de Alicia es válido")
@@ -150,7 +152,7 @@ def simular_intercambio():
     # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
     
     mensaje_a_enviar = r"{{ACK}}"
-    associated_data,nonce,benito_encrypted = benito.encrypt_message(session_key=session_key_b,
+    associated_data,nonce,benito_encrypted,session_id_a = benito.encrypt_message(session_key=session_key_b,
                                                                   id_receiver=alicia.id_entity,
                                                                   event=mensaje_a_enviar)
     data = associated_data + nonce + benito_encrypted
@@ -160,12 +162,12 @@ def simular_intercambio():
             "signature": benito.b64e(signature_b),
             "nonce": benito.b64e(nonce),
             "associated_data": benito.b64e(associated_data),
-            "message": benito.b64e(benito_encrypted),
+            "message": benito.b64e(benito_encrypted)
           }
 
     name_evento = input("(input Benito) Decidiendo el nombre del evento: \n")
     with open(benito.private_path_app / f"{name_evento}.json" , "w") as f:
-        f.write(json.dumps(event_session))
+        f.write(json.dumps(mensaje_recibido))
 
     print("########## ACK EN TRÁNSITO A SERVER: ##########\n")
     time.sleep(2)
@@ -182,6 +184,7 @@ def simular_intercambio():
         public_message = json.load(f) 
 
     session_key, msg = alicia.decrypt_session_message(s_message=public_message,
+                                                      session_id = session_id_a,
                                                       public_key=benito_cert.public_key(),
                                                       session_key=session_key_b)
     
@@ -192,6 +195,6 @@ def simular_intercambio():
     
     name_evento = input("(input Alicia) Decidiendo el nombre del evento: \n")
     with open(alicia.private_path_app / f"{name_evento}.json" , "w") as f:
-        f.write(json.dumps(message_alicia))
+        f.write(json.dumps(event_alicia))
 if __name__ == "__main__":
     simular_intercambio()

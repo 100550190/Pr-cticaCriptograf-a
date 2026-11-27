@@ -136,30 +136,6 @@ class CipherEntity:
         """
         return AESGCM.generate_key(256) # Clave de Algoritmo AES
 
-    def encrypt_message(self, 
-                        session_key,
-                        id_receiver, 
-                        event) -> str:
-        """
-        Devuelve el mensaje encriptado en forma de string.
-
-        En primer lugar, el mensaje será encriptado utilizando AESGCM, un método de cifrado
-        simétrico seguro que utilizará la clave simétrica de sesión recién generada. Para ello, se requieren:
-
-            1. Un número pseudoaleatorio (os.urandom cumple esta función).
-            2. El texto a cifrar.
-            3. AAD.
-
-        IMPORTANTE: c) ¿Por qué no debe reutilizarse un nonce con la misma clave? Compare
-        brevemente AES-GCM con CBC y con Fernet.
-        """
-
-        nonce = os.urandom(12)
-        associated_data = f"{self.id_entity}|{id_receiver}".encode("utf-8") # Identificacion de quien y a quien
-        encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
-
-        return associated_data,nonce,encrypted_text
-
     # MÉTODOS DE FIRMA: FIRMAR Y VERIFICAR
 
     def sign_data(self, data):
