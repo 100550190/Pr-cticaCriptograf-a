@@ -53,11 +53,13 @@ def login():
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     server = Server()
 
-    alicia_csr = alicia.generate_csr()
-    server_csr = server.generate_csr()
+    alicia_csr = alicia.generate_csr(certicate_authority)
+    server_csr = server.generate_csr(certicate_authority)
 
-    alicia_cer = certicate_authority.issue_certificate(alicia_csr, alicia)
-    server_cer = certicate_authority.issue_certificate(server_csr, server)
+    if alicia_csr:
+        alicia_cer = certicate_authority.issue_certificate(alicia_csr, alicia)
+    if server_csr:
+        server_cer = certicate_authority.issue_certificate(server_csr, server)
 
     alicia_channel = public_channel / f"{alicia.id_entity}.json"
 
