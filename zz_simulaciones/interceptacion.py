@@ -3,10 +3,12 @@
 
 from utils.cipher_entities.client import Client
 from utils.cipher_entities.server import Server
-from utils.cipher_entities.attacker import Attacker
 from utils.cipher_entities.certificate_authority import CertificateAuthority
-from utils.cipher_entities.cipher_entity import BASE_DIR
-
+from utils.cipher_entities.cipher_entity import BASE_DIR, GREEN, RED, RESET
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization, hashes
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pathlib import Path
 
 import base64
@@ -27,10 +29,6 @@ def simular_intercambio():
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
     server = Server()
-
-    # INSTANCIAMOS AL CLIENTE FALSO (SE HACE PASAR POR BENITO)
-    # EL CLIENTE NO SABE LA CONTRASEÑA DE BENITO (CLIENTE USA "password" y ATTACKER "password123")
-    fake_client = Attacker("Fake_Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
 
     alicia_channel = public_channel / f"{alicia.id_entity}.json"
     benito_channel = public_channel / f"{benito.id_entity}.json"
@@ -108,7 +106,7 @@ def simular_intercambio():
     with open(server_channel, "r") as f:
         public_message = json.load(f)
 
-    alicia_cert = fake_client.read_certificate_bytes(public_message["certificate"])
+    alicia_cert = x509.load_pem_x509_certificate(public_message["certificate"].encode())
 
     # VERIFICA EL MENSAJE POR SI ACASO
 
@@ -118,14 +116,31 @@ def simular_intercambio():
         else:
             print("El atacante ha verificado el certificado de Alicia y procede a intentar descifrar el mensaje")
             try:
-                message = fake_client.decrypt_message(public_message)
+                message = public_message
+                public_key = alicia_cert.public_key()
+                id = message["sender"] # Lee la informacion
+                encrypted_key = base64.b64decode(message["encrypted_key"])
+                nonce = base64.b64decode(message["nonce"])
+                encrypted_text = base64.b64decode(message["encrypted_text"])
+                signature = base64.b64decode(message["signature"])
+                data = f"{id}|{message["receiver"]}|{message["session_id"]}".encode("utf-8")
+
+                pr_key = rsa.generate_private_key(public_exponent=65537, key_size=3072) ## NO TIENE LA CLAVE PÚBLICA
+                padd = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)
+
+                session_key = pr_key.decrypt(encrypted_key, padd)
+
+                text = AESGCM(session_key).decrypt(nonce, encrypted_text, data)
                 os.remove(server_channel)
-                print("¡El atacante ha conseguido descifrar el mensaje!")
+                print(f"{RED}¡El atacante ha conseguido descifrar el mensaje!{RESET}")
+                return
+            except ValueError:
+                print(f"{GREEN}EL ATACANTE NO HA CONSEGUIDO DESENCRIPTAR LA CLAVE DE SESIÓN{RESET}")
+                # SOLO PUEDE CONSEGUIR DESCRIFRARLO POR FUERZA BRUTA, ADIVINANDO LA CONTRASEÑA DE BENITO
+                os.remove(server_channel)
                 return
             except Exception as e:
                 print(e)
-                print("El atacante no ha conseguido descifrar el mensaje")
-                # SOLO PUEDE CONSEGUIR DESCRIFRARLO POR FUERZA BRUTA, ADIVINANDO LA CONTRASEÑA DE BENITO
                 os.remove(server_channel)
                 return
     except Exception as e:

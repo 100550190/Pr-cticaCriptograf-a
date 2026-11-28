@@ -73,9 +73,11 @@ class Client(CipherEntity):
         pr_key = self.get_own_key()
         padd = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)    
 
+        session_key = pr_key.decrypt(encrypted_key, padd)
+
         print(f"{GREEN}{self.name} ha desencriptado la clave de sesión correctamente.{RESET}")
 
-        return pr_key.decrypt(encrypted_key, padd)
+        return session_key
 
     def get_final_message(self,id_receiver,session_id, encrypted_session_key,nonce, encrypted_text, signature):
         return { # Preparar la informacion para el receptor
