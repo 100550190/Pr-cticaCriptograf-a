@@ -20,6 +20,12 @@ public_channel.mkdir(parents=True, exist_ok=True)
 
 autoridad_global = CertificateAuthority() # Hardcodeo de nombre e id por ahora
 
+"""BASE_DIR = Path(__file__).resolve().parent"""
+public_channel = BASE_DIR / "public_channel" / "messages"
+public_channel.mkdir(parents=True, exist_ok=True)
+
+autoridad_global = CertificateAuthority() # Hardcodeo de nombre e id por ahora
+
 def simular_intercambio():
 
     # INSTANCIAMOS DOS CLIENTES QUE QUIEREN COMUNICARSE
@@ -32,9 +38,10 @@ def simular_intercambio():
     server_channel = public_channel / f"{server.id_entity}.json"
 
     # INSTANCIAMOS LA CA Y CREAMOS LOS CERTIFICADOS DE CADA CLIENTE
-
+    
     alicia_csr = alicia.generate_csr(autoridad_global)
     benito_csr = benito.generate_csr(autoridad_global)
+
     if alicia_csr:
         alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
     if benito_csr:
@@ -73,19 +80,19 @@ def simular_intercambio():
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
     
     event = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
-    associated_data,nonce,encrypted_text,session_id = alicia.encrypt_message(session_key=session_key,
-                                                                  id_receiver=benito.id_entity,
-                                                                  event=event)
+    associated_data,nonce,encrypted_text, id_session = alicia.encrypt_message(session_key=session_key,
+                                                                                        id_receiver=benito.id_entity,
+                                                                                        event=event)
 
     data = associated_data + encrypted_session_key + nonce + encrypted_text
     signature = alicia.sign_data(data)
 
     message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
-                                              session_id=session_id,
-                                              id_receiver=benito.id_entity,
-                                              nonce=nonce,
-                                              encrypted_text=encrypted_text,
-                                              signature=signature)
+                                       id_receiver=benito.id_entity,
+                                       session_id=id_session,
+                                       nonce=nonce,
+                                       encrypted_text=encrypted_text,
+                                       signature=signature)
 
     message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
 
@@ -96,6 +103,22 @@ def simular_intercambio():
 
     ## EL SERVIDOR ESTÁ A LA ESPERA DE INTERCEPTAR UN MENSAJE EN EL CANAL PÚBLICO
     time.sleep(2)
+
+    ## UN ATACANTE INTERCERPA EL MENSAJE
+
+    with open(server_channel, "r") as f:
+        message = json.load(f)
+
+    
+    message["encrypted_text"] = base64.b64encode("aaaaaaaaaaaaaaaaa".encode()).decode()
+
+    with open(server_channel, "w") as f:
+        f.write(json.dumps(message))
+
+    ## LO ENVÍA DE NUEVO AL SERVIDOR
+
+    time.sleep(2)
+
     with open(server_channel, "r") as f:
         public_message = json.load(f)
 
@@ -105,7 +128,7 @@ def simular_intercambio():
     alicia_cert = server.read_certificate_bytes(alicia_pem)
     
     try:
-        if not server.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
                 raise ValueError("El certificado de Alicia no es válido")
         else:
             print("El certificado de Alicia es válido")
@@ -119,7 +142,7 @@ def simular_intercambio():
     # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
 
     with open(benito_channel, "w") as f:
-            f.write(json.dumps(message_alicia))
+            f.write(json.dumps(message))
     
     print("########## Mensaje en tránsito de Servidor a Benito: ##########\n")
 
@@ -127,18 +150,8 @@ def simular_intercambio():
     # BENITO ESTÁ A LA ESPERA DE RECIBIR UN MENSAJE EN EL CANAL PÚBLICO  
     
     time.sleep(2)
-
-    print("########## Un atacante ha interceptado el mensaje ##########\n")
-
-    time.sleep(2)
     with open(benito_channel,"r") as f:
         public_message = json.load(f)  
-
-    print("########## El atacante se guarda el mensaje y lo reenvía a Benito ##########\n")
-
-    time.sleep(2)
-    with open(benito_channel,"r") as f:
-        public_message = json.load(f) 
 
     # BENITO VeERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
@@ -157,77 +170,8 @@ def simular_intercambio():
         os.remove(server_channel)
         return
 
-    session_key_b,mensaje_recibido = benito.decrypt_message(public_message)
-
-    # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
-    
-    mensaje_a_enviar = r"{{ACK}}"
-    associated_data,nonce,benito_encrypted,session_id = benito.encrypt_message(session_key=session_key_b,
-                                                                  id_receiver=alicia.id_entity,
-                                                                  event=mensaje_a_enviar)
-    data = associated_data + nonce + benito_encrypted
-    signature_b = benito.sign_data(data)
-
-    event_session = {
-            "signature": benito.b64e(signature_b),
-            "nonce": benito.b64e(nonce),
-            "associated_data": benito.b64e(associated_data),
-            "message": benito.b64e(benito_encrypted),
-          }
-
-    name_evento = input("(input Benito) Decidiendo el nombre del evento: \n")
-    with open(benito.private_path_app / f"{name_evento}.json" , "w") as f:
-        f.write(json.dumps(event_session))
-
-    print("########## ACK EN TRÁNSITO A SERVER: ##########\n")
-    time.sleep(2)
-    with open(server_channel, "w") as f:
-        f.write(json.dumps(event_session))
-    
-    print("########## ACK EN TRÁNSITO A ALICIA: ##########\n")
-    time.sleep(2)
-    with open(alicia_channel, "w") as f:
-        f.write(json.dumps(event_session))
-
-    time.sleep(2)
-    with open(alicia_channel,"r") as f:
-        public_message = json.load(f) 
-
-    session_key, msg = alicia.decrypt_session_message(s_message=public_message,
-                                                      public_key=benito_cert.public_key(),
-                                                      session_key=session_key_b,
-                                                      session_id=session_id)
-    
-    print(msg)
-    
-    name_evento = input("(input Alicia) Decidiendo el nombre del evento: \n")
-    with open(alicia.private_path_app / f"{name_evento}.json" , "w") as f:
-        f.write(json.dumps(message_alicia))
-
-    ############
-    # EL ATACANTE VUELVE A ENVIAR EL MENSAJE A BENITO
-    ############
-
-    print("########## El atacante vuelve a enviar el mensaje ##########\n")
-
-    time.sleep(2)
-    with open(benito_channel,"r") as f:
-        public_message = json.load(f) 
-
-    #########
-    # BENITO VUELVE A VERIFICAR LA FIRMA Y DESCIFRAR EL TEXTO
-    ########
-
-    alicia_pem = public_message["certificate"]
-    alicia_cert = benito.read_certificate_bytes(alicia_pem)
-    
     try:
-        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
-            raise ValueError("El certificado de Alicia no es válido")
-        else:
-            print("El certificado de Alicia es válido")
-        session_key_b,mensaje_recibido = benito.decrypt_message(public_message)
-
+        mensaje_recibido = benito.decrypt_message(public_message)
     except Exception as e:
         print(e)
         os.remove(alicia_channel)
@@ -235,9 +179,12 @@ def simular_intercambio():
         os.remove(server_channel)
         return
 
+    # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
+    print(json.dumps(mensaje_recibido, indent=2))
 
-    # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA  ...........
-    
-        
+    os.remove(alicia_channel)
+    os.remove(benito_channel)
+    os.remove(server_channel)
+
 if __name__ == "__main__":
     simular_intercambio()

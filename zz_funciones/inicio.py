@@ -24,8 +24,6 @@ sys.path.insert(0, str(BASE_DIR))
 public_channel = BASE_DIR / "public_channel"
 certicate_authority = CertificateAuthority()
 
-
-
 app = Flask(
     __name__,
     template_folder=str(BASE_DIR / "utils" / "templates"),
@@ -50,8 +48,31 @@ def register_page():
 
 @app.route("/login", methods=["POST"])
 def login():
+
+    # SE OBVIA EL INTERCAMBIO TLS NECESARIO INICIAL, PORQUE ESTÁ FUERA
+    # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
+    # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
+
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     server = Server()
+    
+    # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
+
+    phone = request.form.get("phone", "").strip()
+    password = request.form.get("password", "")
+
+    parsed = Server.parse_phone(phone)
+    if parsed is None:
+        return jsonify(ok=False, error="Telefono no valido"), 400
+    if not Server.validate_password(password):
+        return jsonify(ok=False, error="Contrasena no valida"), 400
+
+    prefix, tel = parsed
+
+    # LO PRIMERO DEBERÁ SER VALIDAR LA IDENTIDAD DEL SERVIDOR Y DE ALICIA PARA LA COMUNICACIÓN.
+    # AMBOS TIENEN SU PROPIO CERTIFICADO EMITIDO POR LA CA (DE NO TENER, SE EMITIRÁ CON UNA SOLICITUD).
+    # ESTO PERMITE QUE ALICIA PUEDA ASEGURAR QUE SE ESTÁ COMUNICANDO DIRECTAMENTE CON EL 
+    # SERVIDOR Y QUE ES EFECTIVAMENTE SU CLAVE PÚBLICA
 
     alicia_csr = alicia.generate_csr(certicate_authority)
     server_csr = server.generate_csr(certicate_authority)
@@ -79,64 +100,62 @@ def login():
         print(e)
         return
 
-    server_public_key = server_cer.public_key()
+    # CUANDO EL FORMULARIO ESTÁ LISTO Y LAS IDENTIDADES CONFIRMADAS, SE ENCRIPTA CON LA CLAVE DE SESIÓN Y SE FIRMA
+    # ALICIA ANTES DEBE CREAR UNA CLAVE DE SESIÓN Y ENCRIPTARLA. UTILIZARÁ LA CLAVE
+    # PÚBLICA OBTENIDA A TRAVÉS DEL CERTIFICADO VÁLIDO DEL SERVIDOR.
+    
 
-    # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
+    server_public_key = server_cer.public_key()
     session_key = alicia.session_key()
     encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
                                                        reciever_public_key=server_public_key)
 
-    # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
-
-    phone = request.form.get("phone", "").strip()
-    password = request.form.get("password", "")
-
-    parsed = Server.parse_phone(phone)
-    if parsed is None:
-        return jsonify(ok=False, error="Telefono no valido"), 400
-    if not Server.validate_password(password):
-        return jsonify(ok=False, error="Contrasena no valida"), 400
-
-    prefix, tel = parsed
-
-    # CUANDO EL FORMULARIO ESTÁ LISTO, SE ENCRIPTA CON LA CLAVE DE SESIÓN Y SE FIRMA
-
+    # ADAPTACIÓN DEL FORMULARIO A UN JSON PARA ENVIARLO.
     form = alicia.form_message_creation(password=password,
                                         name=alicia.name,
                                         prefix=prefix,
                                         tel=tel) 
+
+    # EL MENSAJE ENCRIPTADO DEVUELVE AAD, EL NONCE, EL TEXTO ENCRIPTADO Y EL ID DE SESIÓN DE ALICIA
     
-    associated_data,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
-                                                                  id_receiver=server.id_entity,
-                                                                  event=form)
+    associated_data,nonce,encrypted_text,session_id_a = alicia.encrypt_message(session_key=session_key,
+                                                                               id_receiver=server.id_entity,
+                                                                               event=form)
 
     data = associated_data + encrypted_session_key + nonce + encrypted_text
+
+    # SE FIRMA EL CONTENIDO ENTERO DEL MENSAJE PARA DETECTAR CUALQUIER TIPO DE MODIFICACIÓN A LOS DATOS
+
     signature = alicia.sign_data(data)
 
-    # ALICIA ENVÍA EL MENSAJE
+    # EL MENSAJE FINAL QUEDA LISTO, INCLUYENDO EL EVENTO Y TODA LA IFNORMACIÓN NECESARIA PARA DESCIFRAR
+    # EL MENSAJE, ADEMÁS, SE AÑADE EL CERTIFICADO DE ALICIA PARA QUE EL SERVIDOR PUEDA COMPROBAR
+    # QUE REALMENTE ES ELLA LA QUE ESTÁ INICIANDO LA COMUNICACIÓN Y NO ALGUIEN QUE LA SUPLANTA.
 
     message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
+                                              session_id=session_id_a,
                                               id_receiver=server.id_entity,
                                               nonce=nonce,
                                               encrypted_text=encrypted_text,
                                               signature=signature)
+
+    
     message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity)
 
-    for k,v in message_alicia.items():
-        print(f"message[{k}] = {v}")
-        print(f"Type is: {type(v)}")
-        print("\n")
+    # EL MENSAJE SE ENVÍA A TRAVÉS DE INTERNET Y SE ESCRIBE EN EL CANAL PÚBLICO DEL SERVIDOR (1), LISTO
+    # PARA SER LEÍDO POR EL SERVIDOR (2)
+
+    # (1)
     server_channel = public_channel / f"{server.id_entity}.json"
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
-    
-    #### SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
 
-    time.sleep(3)
+    # (2)
+    time.sleep(2)
     with open(server_channel,"r") as f:
         public_message = json.load(f)
     
-    os.remove(server_channel)
+    os.remove(server_channel) # Para evitar una sobrecarga de archivos en las simulaciones de nuestro programa, estos canales se van borrando en cada comunicación
 
     print("SERVER HA LEÍDO EL MENSAJE!")
     # SERVER VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
@@ -144,35 +163,44 @@ def login():
     mensaje_recibido = server.decrypt_message(public_message)
     
     # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN!
-    associated_data,nonce,encrypted_text = server.encrypt_message(session_key=session_key,
-                                                                  id_receiver=alicia.id_entity,
-                                                                  event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
+    associated_data_s,nonce_s,encrypted_text_s,session_id_s = server.encrypt_message(session_key=session_key,
+                                                                              id_receiver=alicia.id_entity,
+                                                                               event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
 
-    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    data = associated_data_s + nonce_s + encrypted_text_s
     signature_s = server.sign_data(data)
 
-    final_ack = server.get_final_message(id_receiver=alicia.id_entity,
-                                         encrypted_session_key=b" ",
-                                         nonce=nonce,
-                                         encrypted_text=encrypted_text,
-                                         signature=signature_s)
-    
-    with open(alicia_channel, "w") as f:
-        f.write(json.dumps(final_ack))
-    
-    # SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
+    event_session = {
+                    "signature": server.b64e(signature_s),
+                    "nonce": server.b64e(nonce_s),
+                    "associated_data": server.b64e(associated_data_s),
+                    "message": server.b64e(encrypted_text_s)
+                }
 
-    time.sleep(3)
+    # EL MENSAJE SE ENVÍA A TRAVÉS DE INTERNET Y SE ESCRIBE EN EL CANAL PÚBLICO ALICIA (1), LISTO
+    # PARA SER LEÍDO POR ALICIA (2)
+
+    # (1)
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(event_session))
+    # (2)
+    time.sleep(2)
     with open(alicia_channel,"r") as f:
         public_message = json.load(f)
     
-    os.remove(alicia_channel)
+    os.remove(alicia_channel) # Se elimina por el mismo motivo
 
-    print("ALICIA HA RECIBIDO EL MENSAJE")
+    print("ALICIA HA RECIBIDO EL MENSAJE!")
 
     # LA RESPUESTA HTTPS SE MANIFIESTA ASÍ:
-    msg = AESGCM(session_key).decrypt(nonce, encrypted_text, associated_data)
-    print(msg)
+    
+    session_key, decrypted_msg_a = alicia.decrypt_session_message(s_message=public_message,
+                                                                public_key=server_public_key,
+                                                                session_key=session_key,
+                                                                session_id=session_id_s
+    )
+
+    print(decrypted_msg_a)
     # EL SERVIDOR NO DA EL OK, NO INICIA SESIÓN Y ALICIA LO SABE
     obj = server.get_user_by_phone(prefix, tel)
 
@@ -184,17 +212,18 @@ def login():
 
 @app.route("/register", methods=["POST"])
 def sign_in():
-    
+
+    # SE OBVIA EL INTERCAMBIO TLS NECESARIO INICIAL, PORQUE ESTÁ FUERA
+    # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
+    # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
+
     alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     server = Server()
     
-    # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
-    session_key = alicia.session_key()
-    encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
-                                                       reciever_id=server.id_entity
-                                                        )
-
-    # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
+    # LO PRIMERO DEBERÁ SER VALIDAR LA IDENTIDAD DEL SERVIDOR Y DE ALICIA PARA LA COMUNICACIÓN.
+    # AMBOS TIENEN SU PROPIO CERTIFICADO EMITIDO POR LA CA (DE NO TENER, SE EMITIRÁ CON UNA SOLICITUD).
+    # ESTO PERMITE QUE ALICIA PUEDA ASEGURAR QUE SE ESTÁ COMUNICANDO DIRECTAMENTE CON EL 
+    # SERVIDOR Y QUE ES EFECTIVAMENTE SU CLAVE PÚBLICA
 
     phone = request.form.get("phone", "").strip()
     password = request.form.get("password", "")
@@ -210,77 +239,135 @@ def sign_in():
 
     prefix, tel = parsed
 
-    # CUANDO EL FORMULARIO ESTÁ LISTO, SE ENCRIPTA CON LA CLAVE DE SESIÓN Y SE FIRMA
+    # CUANDO EL FORMULARIO ESTÁ LISTO, EN PRIMER LUGAR ALICIA DEBE OBTENER LA CLAVE
+    # PÚBLICA DEL SERVIDOR, PARA LO CUAL HARÁN USO DE SUS CERTIFICADOS
 
+    alicia_csr = alicia.generate_csr(certicate_authority)
+    server_csr = server.generate_csr(certicate_authority)
+
+    if alicia_csr:
+        alicia_cer = certicate_authority.issue_certificate(alicia_csr, alicia)
+    if server_csr:
+        server_cer = certicate_authority.issue_certificate(server_csr, server)
+
+    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(server.get_certificate_bytes(server.id_entity)))
+
+    with open(alicia_channel, "r") as f:
+        cer_bytes = json.load(f)
+    server_cer = alicia.read_certificate_bytes(cer_bytes)
+
+    try:
+        if not alicia.validate_certificate(server_cer, certicate_authority, server.name, server.id_entity):
+            raise ValueError("El certificado del servidor no es válido")
+        else:
+            print("El certificado del servidor es válido")
+    except Exception as e:
+        print(e)
+        return
+
+    # AHORA SE PROCEDERÁ A CIFRAR EL MENSAJE CON LA CLAVE DE SESIÓN (QUE SE CIFRÓ CON LA CLAVE PÚBLICA), 
+    # SE PREPARA EL MENSAJE EN UN FORMATO JSON PARA PODER ENVIARLO.
+
+
+    session_key = alicia.session_key() # Clave robusta AES-GCM
+    server_public_key = server_cer.public_key() # Clave pública del servidor
+    encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
+                                                       reciever_public_key=server_public_key)
+
+    # MENSAJE A ENVIAR: CONTIENE TODA LA INFORMACIÓN PARA REGISTRAR AL USUARIO
     form = alicia.form_message_creation(password=password,
                                         name=name,
                                         prefix=prefix,
                                         tel=tel) 
-    
-    associated_data,nonce,encrypted_text = alicia.encrypt_message(session_key=session_key,
-                                                                  id_receiver=server.id_entity,
-                                                                  event=form)
 
-    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    # SE CIFRA EL MENSAJE ENTERO UTILIZANDO LA CLAVE DE SESIÓN SIMÉTRICA (AES-GCM)
+    associated_data_a,nonce_a,encrypted_text_a,session_id_a = alicia.encrypt_message(session_key=session_key,
+                                                                             id_receiver=server.id_entity,
+                                                                             event=form)
+
+    data = associated_data_a + encrypted_session_key + nonce_a + encrypted_text_a # Información completa del mensaje
+
+    # SE FIRMA EL MENSAJE CPOMPLETO PARA DETECTAR CUALQUIER MODIFICACIÓN
     signature = alicia.sign_data(data)
 
-    # ALICIA ENVÍA EL MENSAJE
+    # ALICIA ENVÍA EL MENSAJE FINAL, QUE CONTIENE LA FIRMA, EL AAD, EL NÚMERO ALEATORIO
+    # LA INFORMACIÓN CIFRADA SIMÉTRICAMENTE Y LA CLAVE DE SESIÓN CIFRADA ASIMÉTRICAMENTE.
 
     message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
+                                              session_id=session_id_a,
                                               id_receiver=server.id_entity,
-                                              nonce=nonce,
-                                              encrypted_text=encrypted_text,
+                                              nonce=nonce_a,
+                                              encrypted_text=encrypted_text_a,
                                               signature=signature)
+    
+    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity)
 
+    # SE ESCRIBE EN EL CANAL PÚBLICO DEL SERVIDOR (SIMULA EL ENVÍO A TRAVÉS DE INTERNET) (1)
+    # EL SERVIDOR PUEDE LEER EL MENSAJE (2)
+    
+    # (1)
     server_channel = public_channel / f"{server.id_entity}.json"
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
     
-    #### SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
-
-    time.sleep(3)
+    # (2)
+    time.sleep(2)
     with open(server_channel,"r") as f:
         public_message = json.load(f)
     
     os.remove(server_channel)
 
-    print("SERVER HA LEÍDO EL MENSAJE!")
+    print("#### EL SERVER HA RECIBIDO EL MENSAJE ####")
     # SERVER VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
     mensaje_recibido = server.decrypt_message(public_message)
-    
-    # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN!
-    associated_data,nonce,encrypted_text = server.encrypt_message(session_key=session_key,
+
+    # EL SERVIDOR AHORA CIFRARÁ EL MSENSAJE DE VUELTA, 
+    # PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN
+    associated_data_s,nonce_s,encrypted_text_s,session_id_s = server.encrypt_message(session_key=session_key,
                                                                   id_receiver=alicia.id_entity,
                                                                   event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
 
-    data = associated_data + encrypted_session_key + nonce + encrypted_text
+    # IMPORTANTE: AHORA LOS DATOS SON AAD, NONCE Y ENCRYPTED TEXT, YA NO HAY CLAVE SIMÉTRICA CIFRADA
+    data = associated_data_s + nonce_s + encrypted_text_s
     signature_s = server.sign_data(data)
 
-    final_ack = server.get_final_message(id_receiver=alicia.id_entity,
-                                         encrypted_session_key=b" ",
-                                         nonce=nonce,
-                                         encrypted_text=encrypted_text,
-                                         signature=signature_s)
-    
+    event_session = {
+                    "signature": server.b64e(signature_s),
+                    "nonce": server.b64e(nonce_s),
+                    "associated_data": server.b64e(associated_data_s),
+                    "message": server.b64e(encrypted_text_s)
+                }
+
+
+    # AHORA EL SERVIDOR PUEDE ESCRIBIR EL MENSAJE EN EL CANAL PÚBLICO
+    # DE ALICIA, ENVIÁNDOLO CIFRADO A TRAVÉS DE INTERNET (1) Y ALICIA LO PUEDE RECIBIR (2)
+
+    # (1)
     alicia_channel = public_channel / f"{alicia.id_entity}.json"
     with open(alicia_channel, "w") as f:
-        f.write(json.dumps(final_ack))
+        f.write(json.dumps(event_session))
     
-    # SERVER LEE EL MENSAJE CIFRADO ENVIADO POR EL CANAL PÚBLICO
+    # (2)
 
-    time.sleep(3)
+    time.sleep(2)
     with open(alicia_channel,"r") as f:
         public_message = json.load(f)
     
-    os.remove(alicia_channel)
+    os.remove(alicia_channel) # Se eliminan canales repetidos para mejorar la legibilidad, ya que es una simulación
 
     print("ALICIA HA RECIBIDO EL MENSAJE")
 
-    # LA RESPUESTA HTTPS SE MANIFIESTA ASÍ:
-    msg = AESGCM(session_key).decrypt(nonce, encrypted_text, associated_data)
-    print(msg)
-    # EL SERVIDOR NO DA EL OK, NO INSERTA Y ALICIA LO SABE
+    msg = alicia.decrypt_session_message(s_message=public_message,
+                                         public_key=server_public_key,
+                                         session_key=session_key,
+                                         session_id=session_id_s)
+
+    print(msg[1])
+    # LA RESPUESTA HTTPS SE MUESTRA DE DOS MANERAS EN FUNCIÓN DE SI HA HABIDO ERRORES:
     if server.get_user_by_phone(prefix, tel):
         return jsonify(ok=False, error="No se ha podido completar el registro"), 400
 
@@ -292,4 +379,5 @@ def sign_in():
 
 if __name__ == "__main__":
     print("[main] arrancando servidor")
+    Server().create_tables()
     app.run(debug=True)

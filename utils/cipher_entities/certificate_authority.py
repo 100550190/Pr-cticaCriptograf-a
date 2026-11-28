@@ -96,7 +96,7 @@ class CertificateAuthority(CipherEntity):
         san = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         dns_names = san.get_values_for_type(x509.DNSName) # Se sacan los nombres alternativos
         if client.name not in dns_names: # Y se compara con el nombre del cliente
-            return
+            return False
         
         now = datetime.datetime.now(datetime.timezone.utc)
         # Para crear y firmar el certificado, necesitamos la fecha actual, la llave privada de la CA y el certificado autofirmado de la CA

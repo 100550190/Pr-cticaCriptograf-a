@@ -6,6 +6,7 @@ import time
 import uuid
 import phonenumbers
 import re
+import os
 
 # Awebomam123_
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -33,6 +34,7 @@ class Server(CipherEntity):
     def __init__(self):
         super().__init__(id_entity=SERVER_ID, name=SERVER_NAME)
         self.db_path = BASE_DIR / "private_channel" / "Server" / "users.db"
+        self.prev_sessions = set()
 
         self.set_up(self.id_entity)
 
@@ -69,7 +71,32 @@ class Server(CipherEntity):
                                 (tel, prefix, id_client, name, hashed,str(time.time())))
 
         return id_client
-    
+
+    #### MÉTODOS DE CIFRADO Y DESCIFRADO
+    def encrypt_message(self, 
+                        session_key,
+                        id_receiver, 
+                        event):
+        """
+        Devuelve el mensaje encriptado en forma de string.
+
+        En primer lugar, el mensaje será encriptado utilizando AESGCM, un método de cifrado
+        simétrico seguro que utilizará la clave simétrica de sesión recién generada. Para ello, se requieren:
+
+            1. Un número pseudoaleatorio (os.urandom cumple esta función).
+            2. El texto a cifrar.
+            3. AAD.
+
+        Devuelve `associated_data,nonce,encrypted_text,session_id`
+        """
+
+        nonce = os.urandom(12)
+        session_id = os.urandom(12) 
+        self.prev_sessions.add(session_id)
+        associated_data = f"{self.id_entity}|{id_receiver}|{self.b64e(session_id)}".encode("utf-8") # Identificacion de quien y a quien
+        encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
+
+        return associated_data,nonce,encrypted_text,session_id
     def decrypt_session_key(self, encrypted_key):
         """
         Descifrado de la clave encriptada en el mensaje inicial que establece
@@ -83,11 +110,12 @@ class Server(CipherEntity):
     
     def decrypt_message(self, message):
         id = message["sender"] # Lee la informacion
+        session_id = message["session_id"]
         encrypted_key = self.b64d(message["encrypted_key"])
         nonce = self.b64d(message["nonce"])
         encrypted_text = self.b64d(message["encrypted_text"])
         signature = self.b64d(message["signature"])
-        data = f"{id}|{message["receiver"]}".encode("utf-8")
+        data = f"{id}|{message["receiver"]}|{session_id}".encode("utf-8")
 
         cert = self.read_certificate_bytes(message["certificate"])
         public_key = cert.public_key()
