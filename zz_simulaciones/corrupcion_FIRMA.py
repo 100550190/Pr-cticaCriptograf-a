@@ -80,7 +80,7 @@ def simular_intercambio():
 
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
     
-    event_alicia = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
+    event_alicia = alicia.event_creation("A","2026-11-21 20:00", "Eventot") 
     name_evento = input("(input Alicia) Decidiendo el nombre del evento: \n")
     with open(alicia.private_path_app / "pending" / f"{name_evento}.json" , "w") as f:
         f.write(json.dumps(event_alicia))
@@ -164,7 +164,7 @@ def simular_intercambio():
     try:
         session_key_b,mensaje_recibido = benito.decrypt_message(public_message)
     except Exception as e:
-        print(f"### [{e}] ###")
+        print(f"\n{e}")
         os.remove(alicia_channel)
         os.remove(benito_channel)
         os.remove(server_channel)
