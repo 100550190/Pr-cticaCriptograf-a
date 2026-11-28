@@ -72,7 +72,7 @@ def simular_intercambio():
         os.remove(alicia_channel)
         return
          
-    print("\n ###### CORRUPCIÓN NO DETECTADA: PRUEBA FALLIDA #####")
+    print("\n ###### FALLO NO DETECTADO: PRUEBA FALLIDA #####")
 
 if __name__ == "__main__":
     simular_intercambio()

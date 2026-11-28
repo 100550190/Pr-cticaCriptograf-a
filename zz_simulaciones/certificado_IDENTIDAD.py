@@ -84,9 +84,9 @@ def simular_intercambio():
                     "sender": "cosasalazar",
                     "receiver": "cosas al azar",
                     "encrypted_key": "cosas al azar",
-                    "nonce": "cosas cosas al azaaaar",
-                    "encrypted_text": "fapinfisanpif",
-                    "signature": "galkngkla",
+                    "nonce": "cosas cosas al azar",
+                    "encrypted_text": "cosas cosas al azar",
+                    "signature": "cosas cosas al azar",
                     "certificate": cert_pem
                 }
 
@@ -142,20 +142,13 @@ def simular_intercambio():
         else:
             print("El certificado de Alicia es válido")
     except Exception as e:
-        print(e)
+        print(f"\n{e}")
         os.remove(alicia_channel)
         os.remove(benito_channel)
         os.remove(server_channel)
         return
 
-    mensaje_recibido = benito.decrypt_message(public_message)
-
-    # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
-    print(json.dumps(mensaje_recibido, indent=2))
-
-    os.remove(alicia_channel)
-    os.remove(benito_channel)
-    os.remove(server_channel)
+    print("\n ###### FALLO NO DETECTADO: PRUEBA FALLIDA #####")
 
 if __name__ == "__main__":
     simular_intercambio()
