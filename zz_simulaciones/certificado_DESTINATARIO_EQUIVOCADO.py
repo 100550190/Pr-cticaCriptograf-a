@@ -65,7 +65,6 @@ def simular_intercambio():
         if not alicia.validate_certificate(benito_cert, autoridad_global, carlos.id_entity):
             raise ValueError("El certificado de Benito no es bueno!")
     except Exception as e:
-        print(e)
         return
          
     print("\n ###### CORRUPCIÓN NO DETECTADA: PRUEBA FALLIDA #####")
