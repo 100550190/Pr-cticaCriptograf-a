@@ -1,5 +1,10 @@
 """
-[EXPLICA]
+ALICIA QUIERE TENER UN INTERCAMBIO DE INFORMACIÓN ENTRE ELLA Y BENITO, POR LO QUE LE PIDE A BENITO
+SU CERTIFICADO. SIN EMBARGO, CARLOS DECIDE QUE QUIERE SUPLANTAR LA IDENTIDAD DE BENITO, INTERCEPTA
+LA COMUNICACIÓN Y LE DA SU PROPIO CERTIFICADO PARA SER ÉL EL DESTINATARIO. ALICIA COMPRUEBA EL CE-
+TIFICADO DE "BENITO", PERO LA VERIFICACIÓN FALLA PORQUE:
+A) EL NÚMERO DE SERIE DEL CERTIFICADO DE CARLOS NO ES EL MISMO QUE EL DE BENITO
+B) EL COMMON NAME Y EL UUID DEL SAN NO CORRESPONDEN CON LOS DE LA ENTIDAD BENITO
 """
 import json
 import os
@@ -40,13 +45,20 @@ def simular_intercambio():
     carlos_csr = carlos.generate_csr(autoridad_global)
     if alicia_csr:
         alicia_cert = autoridad_global.issue_certificate(alicia_csr, alicia)
+    if benito_csr:
+        benito_cert = autoridad_global.issue_certificate(benito_csr, benito)
     if carlos_csr:
-        benito_cert = autoridad_global.issue_certificate(carlos_csr, benito)
+        carlos_csr = autoridad_global.issue_certificate(carlos_csr, carlos)
 
     # BENITO LE ENVÍA EL CERTIFICADO A ALICIA ANTES DE COMENZAR
 
     with open(alicia_channel, "w") as f:
         f.write(json.dumps(benito.get_certificate_bytes(benito.id_entity)))
+
+    # CARLOS LO INTERCEPTA Y LO CAMBIA POR EL SUYO
+
+    with open(alicia_channel, "w") as f:
+        f.write(json.dumps(carlos.get_certificate_bytes(carlos.id_entity)))
 
     # ANTES DE ENVIAR, ALICIA LO RECIBE Y LO COMPRUEBA
 
@@ -59,8 +71,6 @@ def simular_intercambio():
     except Exception as e:
         print(e)
         os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
         return
          
     print("\n ###### CORRUPCIÓN NO DETECTADA: PRUEBA FALLIDA #####")
