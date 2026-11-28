@@ -43,7 +43,7 @@ class CertificateAuthority(CipherEntity):
         """
         now = datetime.datetime.now(datetime.timezone.utc)
 
-        ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072) # Se genera una clave privada para la CA
+        ca_key = self.get_own_key() # Se carga la clave privada de la CA
         ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Trusted CA"),]) # Además de un objeto nombre de X509 para la CA
 
         ca_cert = x509.CertificateBuilder(
