@@ -319,20 +319,19 @@ class CipherEntity:
         """
         print(f"{BLUE}{self.name} está validando el certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}...")
         print(f"{BLUE}\n### [COMIENZA CADENA DE VERIFICACIONES DE CERTIFICADO] ###{RESET}\n")
-        validated = True
         self.cer_verify_signature(certificate, ca) # FIRMA
         input("...")
         print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
         if not self.cer_verify_serial_number(certificate, ca, sender_id): # ID CERT
-            print(f"{RED}El número de serie del certificado no corresponde con el número de serie almacenado.{RESET}")
-            validated = False
+            print(f"{RED}### [El número de serie del certificado no corresponde con el número de serie almacenado] ###{RESET}")
+            return False
         else:
             input("...")
             print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
 
         if not self.cer_verify_validity(certificate): # VALIDEZ
             print(f"{RED}El certificado está caducado o no ha entrado en vigor.{RESET}")
-            validated = False
+            return False
         else:
             input("...")
             print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
@@ -342,19 +341,19 @@ class CipherEntity:
         print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
 
         if not self.cer_verify_identity(certificate, sender_id): # SAN
-            print("El ID del emisor no coincide con el SAN del certificado")
-            validated = False
+            print(f"\n{RED}### [El ID del emisor no coincide con el SAN del certificado] ###{RESET}")
+            return False
         else:
             input("...")
             print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
 
         if not self.cer_verify_chain(certificate, ca): # CADENA
-           validated = False
+           return False
         else:
             input("...")
             print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
 
-        return validated
+        return True
 
     def generate_csr(self, ca):
         """

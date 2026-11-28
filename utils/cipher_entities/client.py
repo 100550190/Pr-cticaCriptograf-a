@@ -115,7 +115,7 @@ class Client(CipherEntity):
         if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
             raise ValueError(f"{RED}El mensaje va dirigido a otro usuario.{RESET}")
         if not self.verify(data + encrypted_key + nonce + encrypted_text, signature, public_key):
-            raise ValueError(f"{RED}Firma inválida.{RESET}") # Si la firma no coincide, fuera
+            raise ValueError(f"{RED}### [Firma inválida] ###{RESET}") # Si la firma no coincide, fuera
 
         try:
             session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES
