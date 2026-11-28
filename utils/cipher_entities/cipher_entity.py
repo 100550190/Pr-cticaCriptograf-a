@@ -162,6 +162,7 @@ class CipherEntity:
 
         signed = client_private_k.sign(data,secure_padding,hashed)
 
+        print(f"{GREEN}El mensaje ha sido firmado correctamente{RESET}")
         return signed
 
     def verify(self, data, signature, public_key) -> bool:
@@ -173,6 +174,7 @@ class CipherEntity:
         try: # Verifica con la clave publica, excepcion si falla
             padd = padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH)
             public_key.verify(signature, data,padd, hashes.SHA256())
+            print(f"{GREEN}La firma del mensaje es válida{RESET}")
             return True
         except InvalidSignature:
             return False
