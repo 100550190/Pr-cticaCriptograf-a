@@ -1,142 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Events</title>
-  <link rel="stylesheet" href="styles/style.css">
+  <title>Eventos</title>
+  <link rel="stylesheet" href="/styles/style.css">
 </head>
 <body>
 
   <main class="container">
-    <h1 class="title">Events</h1>
+    <h1 class="title">Eventos</h1>
 
     <div class="form">
-      <button class="button" type="button" id="show-events">View events</button>
-      <button class="button" type="button" id="show-create">Create and send</button>
-      <button class="button" type="button" id="show-invites">Invitations</button>
-      <p class="hint" id="status"></p>
+      <a class="button" style="display:block;text-align:center;text-decoration:none" href="/events/view">Ver eventos</a>
+      <a class="button" style="display:block;text-align:center;text-decoration:none" href="/events/send">Crear y enviar</a>
+      <a class="button" style="display:block;text-align:center;text-decoration:none" href="/events/invitations">Invitaciones</a>
     </div>
-
-    <section id="events" hidden></section>
-
-    <section id="create" hidden>
-      <form class="form" id="create-form">
-        <div class="field">
-          <label class="label" for="title">Title</label>
-          <input class="input" id="title" name="title" maxlength="80" required>
-        </div>
-        <div class="field">
-          <label class="label" for="date">Date</label>
-          <input class="input" id="date" name="date" type="datetime-local" required>
-        </div>
-        <div class="field">
-          <label class="label" for="location">Location</label>
-          <input class="input" id="location" name="location" maxlength="80" required>
-        </div>
-        <div class="field">
-          <label class="label" for="guests">Guests</label>
-          <input class="input" id="guests" name="guests" placeholder="+34600111222, +34600333444" required>
-          <p class="hint">Phone numbers with prefix, separated by commas.</p>
-        </div>
-        <button class="button" type="submit">Send</button>
-      </form>
-    </section>
-
-    <section id="invites" hidden></section>
   </main>
 
-<script>
-  const status = document.getElementById("status");
-  const createForm = document.getElementById("create-form");
-
-  function show(id) {
-    status.textContent = "";
-    for (const section of document.querySelectorAll("section")) {
-      section.hidden = section.id !== id;
-    }
-  }
-
-  async function api(url, body) {
-    const options = body && {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    };
-    try {
-      const res = await fetch(url, options);
-      const data = await res.json();
-      if (data.ok) return data;
-      status.textContent = data.error;
-    } catch {
-      status.textContent = "Could not reach the server.";
-    }
-    return null;
-  }
-
-  // textContent (never innerHTML), so event data cannot inject code
-  function add(parent, tag, text, className = "") {
-    const el = document.createElement(tag);
-    el.textContent = text;
-    el.className = className;
-    parent.appendChild(el);
-    return el;
-  }
-
-  function card(parent, event) {
-    const div = add(parent, "div", "", "field");
-    add(div, "p", event.title, "label");
-    add(div, "p", `${event.date.replace("T", " ")} · ${event.location}`, "hint");
-    add(div, "p", `From: ${event.creator}`, "hint");
-    return div;
-  }
-
-  async function loadEvents() {
-    show("events");
-    const box = document.getElementById("events");
-    box.replaceChildren();
-    const data = await api("api/events");
-    if (!data) return;
-    if (!data.events.length) status.textContent = "No events yet.";
-    data.events.forEach(event => card(box, event));
-  }
-
-  async function loadInvites() {
-    show("invites");
-    const box = document.getElementById("invites");
-    box.replaceChildren();
-    const data = await api("api/invitations");
-    if (!data) return;
-    if (!data.invitations.length) status.textContent = "No invitations.";
-
-    for (const event of data.invitations) {
-      const div = card(box, event);
-      add(div, "p", `Status: ${event.status}`, "hint");
-      if (event.status !== "pending") continue;
-
-      for (const [text, answer] of [["Accept", "accepted"], ["Reject", "rejected"]]) {
-        const button = add(div, "button", text, "button");
-        button.type = "button";
-        button.onclick = async () => {
-          if (await api(`api/invitations/${event.id}`, { answer })) loadInvites();
-        };
-      }
-    }
-  }
-
-  document.getElementById("show-events").onclick = loadEvents;
-  document.getElementById("show-create").onclick = () => show("create");
-  document.getElementById("show-invites").onclick = loadInvites;
-
-  createForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const body = Object.fromEntries(new FormData(createForm));
-    const data = await api("api/events", body);
-    if (data) {
-      createForm.reset();
-      status.textContent = data.message;
-    }
-  });
-</script>
 </body>
 </html>

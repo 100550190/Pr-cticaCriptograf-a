@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ver eventos</title>
+  <link rel="stylesheet" href="/styles/style.css">
+</head>
+<body>
+  <main class="container">
+    <h1 class="title">Ver eventos</h1>
+    <form class="form" method="get">
+      <div class="field">
+        <label class="label" for="file">Evento</label>
+        <select class="input" id="file" name="file" onchange="this.form.submit()">
+          <option value="">Elige un evento</option>
+          {% for f in files %}
+          <option value="{{ f }}" {% if f == selected %}selected{% endif %}>{{ f }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <noscript><button class="button" type="submit">Ver</button></noscript>
+    </form>
+    {% if event %}
+    {% include "event_data.html" %}
+    {% endif %}
+    <a class="hint" href="/events">Volver</a>
+  </main>
+</body>
+</html>

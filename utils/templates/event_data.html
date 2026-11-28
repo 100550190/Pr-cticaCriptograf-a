@@ -1,0 +1,69 @@
+{% if event %}
+<section class="field">
+  <h2 class="label" style="font-size:20px">{{ event.get('title', 'Evento') }}</h2>
+  <p class="hint">{{ event.get('date', '') }} · {{ event.get('place', '') }}</p>
+  {% if event.get('description') %}
+  <p>{{ event.get('description') }}</p>
+  {% endif %}
+</section>
+
+<section class="field">
+  <p class="label">Categoría</p>
+  <p class="hint">
+    {{ event.get('category', '—') }} ·
+    Prioridad: {{ event.get('priority', '—') }} ·
+    Estado: {{ event.get('status', '—') }}
+  </p>
+</section>
+
+<section class="field">
+  <p class="label">Horario</p>
+  <p class="hint">
+    {{ event.get('start_time', '') }}–{{ event.get('end_time', '') }}
+    ({{ event.get('duration_minutes', '?') }} min, {{ event.get('timezone', '') }})
+  </p>
+</section>
+
+<section class="field">
+  <p class="label">Organización</p>
+  <p class="hint">
+    Organizador: {{ event.get('organizer', '—') }} ·
+    Aforo: {{ event.get('capacity', '—') }} ·
+    Vestimenta: {{ event.get('dress_code', '—') }}
+  </p>
+</section>
+
+{% set contact = event.get('contact') %}
+{% if contact %}
+<section class="field">
+  <p class="label">Contacto</p>
+  <p class="hint">
+    {{ contact.get('name', '') }} ·
+    {{ contact.get('email', '') }} ·
+    {{ contact.get('phone', '') }}
+  </p>
+</section>
+{% endif %}
+
+{% set loc = event.get('location_details') %}
+{% if loc %}
+<section class="field">
+  <p class="label">Ubicación</p>
+  <p class="hint">
+    {{ loc.get('name', '') }}, {{ loc.get('address', '') }}
+    {%- if loc.get('floor') %} · Planta {{ loc.get('floor') }}{% endif -%}
+    {%- if loc.get('room') %} · Sala {{ loc.get('room') }}{% endif %}
+  </p>
+  {% set coords = loc.get('coordinates') %}
+  {% if coords %}
+  <p class="hint">Coordenadas: {{ coords.get('lat') }}, {{ coords.get('lng') }}</p>
+  {% endif %}
+  {% set acc = loc.get('accessibility') %}
+  {% if acc %}
+  <p class="hint">Accesibilidad: {{ acc | join(', ') }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="hint">Creado: {{ event.get('created_at', '') }}</p>
+{% endif %}
