@@ -104,8 +104,11 @@ def simular_intercambio():
 
     # EL SERVIDOR COMPRUEBA EL CERTIFICADO DE ALICIA SIN INTENTAR LEER EL MENSAJE PARA NO ENVIARLO SI NO ES VALIDO
 
-    alicia_pem = public_message["certificate"]
+    alicia_pem = public_message["certificate"] ## SE CARGA EL CERTIFICADO COMO SI FUERA EL DE ALICIA
     alicia_cert = server.read_certificate_bytes(alicia_pem)
+
+    #### AQUÍ ES DONDE BENITO INTENTA VERIFICAR EL CERTIFICADO DE ALICIA, PERO EN REALIDAD NO ES EL DE ALICIA,
+    #### SINO QUE ES EL DEL ATACANTE
 
     try: 
         if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.id_entity):
@@ -113,7 +116,7 @@ def simular_intercambio():
         else:
             print("El certificado de Alicia es bueno!!!")
     except ValueError as e:
-        print(e)
+        ### FALLA PORQUE EL CERTIFICADO ES FALSO
         os.remove(server_channel)
         return
 
