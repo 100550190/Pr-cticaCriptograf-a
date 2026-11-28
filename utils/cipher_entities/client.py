@@ -99,7 +99,7 @@ class Client(CipherEntity):
 
         if self.b64d(message["session_id"]) in self.prev_sessions:
             print(f"{RED}El mensaje había sido recibido previamente{RESET}")
-            raise ValueError(f"{RED}Ataque de replicación!{RESET}")
+            raise ValueError(f"{RED}### [Ataque de replicación] ###{RESET}")
 
         cert = self.read_certificate_bytes(message["certificate"])
         public_key = cert.public_key()
@@ -115,12 +115,16 @@ class Client(CipherEntity):
         if not self.verify(data + encrypted_key + nonce + encrypted_text, signature, public_key):
             raise ValueError(f"{RED}Firma inválida.{RESET}") # Si la firma no coincide, fuera
 
-        session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES
         try:
+            session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES
             text = AESGCM(session_key).decrypt(nonce, encrypted_text, data) # Desencripta AES
         except InvalidTag:
             print(f"{RED}El mensaje ha sido modificado y su firma no coincide.{RESET}")
-            raise ValueError("Mensaje modificado.")
+            raise ValueError(f"{RED}### [ERROR EN AES-GCM: TAG DE AUTENTICACIÓN INVÁLIDO] ###{RESET}")
+        except ValueError:
+            print(f"{RED}Clave pública inválida (el cifrado con la privada no funcionó).{RESET}")
+            raise ValueError(f"{RED}### [ERROR EN RSA] ###{RESET}")
+
         print(f"{GREEN}El mensaje ha sido desencriptado correctamente{RESET}")
 
 
@@ -151,7 +155,7 @@ class Client(CipherEntity):
         try:
             text = AESGCM(session_key).decrypt(nonce, msg, associated_data) # Desencripta AES
         except InvalidTag:
-            raise ValueError("Mensaje modificado.")
+            raise ValueError(f"{RED}### [ERROR EN AES-GCM: TAG DE AUTENTICACIÓN INVÁLIDO] ###{RESET}")
 
         self.prev_sessions.add(self.b64e(session_id))
         return session_key,json.loads(text)

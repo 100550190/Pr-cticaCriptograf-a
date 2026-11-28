@@ -1,4 +1,3 @@
-
 """
 El intercambio es la parte criptográfica de la aplicación. Simula lo que haría la app
 si estuviera realmente operativa en términos de seguridad.
@@ -98,7 +97,7 @@ def simular_intercambio():
                                               id_receiver=benito.id_entity,
                                               nonce=nonce,
                                               encrypted_text=encrypted_text,
-                                                signature=signature)
+                                              signature=signature)
 
     message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
 
@@ -130,7 +129,7 @@ def simular_intercambio():
     # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
 
     with open(benito_channel, "w") as f:
-            f.write(json.dumps(message_alicia))
+            f.write(json.dumps(public_message))
     
     print("########## [MENSAJE EN TRÁNSITO DE SERVIDOR A BENITO]: ##########\n")
 
@@ -156,12 +155,12 @@ def simular_intercambio():
         os.remove(server_channel)
         return
 
-    session_key_b,mensaje_recibido = benito.decrypt_message(public_message)
+    final_session_key,mensaje_recibido = benito.decrypt_message(public_message)
 
     # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA 
     
     mensaje_a_enviar = r"{{ACK}}"
-    associated_data,nonce,benito_encrypted,session_id_a = benito.encrypt_message(session_key=session_key_b,
+    associated_data,nonce,benito_encrypted,session_id_a = benito.encrypt_message(session_key=final_session_key,
                                                                   id_receiver=alicia.id_entity,
                                                                   event=mensaje_a_enviar)
     data = associated_data + nonce + benito_encrypted
@@ -179,23 +178,24 @@ def simular_intercambio():
         f.write(json.dumps(mensaje_recibido))
 
     print("########## [ACK EN TRÁNSITO A SERVER] ##########\n")
-    time.sleep(2)
     with open(server_channel, "w") as f:
         f.write(json.dumps(event_session))
-    
+    time.sleep(2)
+
+    with open(server_channel, "r") as f:
+        ack_en_servidor = json.load(f)
+
     print("########## [ACK EN TRÁNSITO A ALICIA] ##########\n")
-    time.sleep(2)
     with open(alicia_channel, "w") as f:
-        f.write(json.dumps(event_session))
-
+        f.write(json.dumps(ack_en_servidor))
     time.sleep(2)
-    with open(alicia_channel,"r") as f:
-        public_message = json.load(f) 
 
+    with open(alicia_channel, "r") as f:
+        public_message = json.load(f)
     session_key, msg = alicia.decrypt_session_message(s_message=public_message,
                                                       session_id = session_id_a,
                                                       public_key=benito_cert.public_key(),
-                                                      session_key=session_key_b)
+                                                      session_key=session_key)
     
     print(msg)
     os.remove(alicia_channel)
