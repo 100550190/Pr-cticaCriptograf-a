@@ -38,12 +38,12 @@ class CipherEntity:
     
     # MÉTODOS GENERALES
     def b64e(self,data):
-        """Permite pasar de texto a bytes"""
-        return base64.b64encode(data).decode()
+        """Permite pasar de bytes a texto"""
+        return base64.b64encode(data).decode() # Encode pasa el objeto a bytes y decode a str
     
     def b64d(self, data): 
-        """Permite pasar de bytes a texto"""
-        return base64.b64decode(data)
+        """Permite pasar de texto a bytes"""
+        return base64.b64decode(data) # Decode pasa el objeto a bytes
 
     def set_up(self, id_entity):
         """
@@ -51,7 +51,7 @@ class CipherEntity:
         a crear sus directorios que luego van a representar sus canales privados
         y la información en el canal público
         """
-        self.private_path_keys.mkdir(parents=True, exist_ok=True)
+        self.private_path_keys.mkdir(parents=True, exist_ok=True) # Comprobar que todos los directorios existen
         self.private_path_certificate.mkdir(parents=True, exist_ok=True)
         self.private_path_app.mkdir(parents=True, exist_ok=True)
 
