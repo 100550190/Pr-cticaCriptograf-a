@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crear y enviar</title>
+  <link rel="stylesheet" href="/styles/style.css">
+</head>
+<body>
+
+  <main class="container">
+    <h1 class="title">Crear y enviar</h1>
+
+    <form class="form" method="post" action="/events/send">
+      <label class="field">
+        <span class="label">Título</span>
+        <input class="input" type="text" name="title" required>
+      </label>
+
+      <label class="field">
+        <span class="label">Fecha y hora</span>
+        <input class="input" type="datetime-local" name="date" required>
+      </label>
+
+      <label class="field">
+        <span class="label">Lugar</span>
+        <input class="input" type="text" name="location" required>
+      </label>
+
+      <label class="field">
+        <span class="label">Descripción</span>
+        <textarea class="input" name="description" rows="3"></textarea>
+      </label>
+
+      <label class="field">
+        <span class="label">Teléfono del invitado</span>
+        <input class="input" type="tel" name="recipient" required>
+      </label>
+
+      <button class="button" type="submit">Enviar</button>
+      <a class="hint" href="/events">Volver</a>
+    </form>
+  </main>
+
+</body>
+</html>

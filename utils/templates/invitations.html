@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisar</title>
+  <link rel="stylesheet" href="/styles/style.css">
+</head>
+<body>
+
+  <main class="container">
+    <h1 class="title">Revisar</h1>
+
+    <div class="form">
+      {% for filename, display in items %}
+      <div class="field" style="flex-direction:row; align-items:center; justify-content:space-between">
+        <span class="label">{{ display }}</span>
+        <div style="display:flex; gap:8px">
+          <form method="post" action="{{ url_for('accept', filename=filename) }}">
+            <button class="button" type="submit" title="Aceptar">✓</button>
+          </form>
+          <form method="post" action="{{ url_for('reject', filename=filename) }}">
+            <button class="button" type="submit" title="Rechazar" style="background-color:#b3261e">✗</button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <p class="hint">No hay nada pendiente.</p>
+      {% endfor %}
+    </div>
+  </main>
+
+</body>
+</html>

@@ -22,7 +22,7 @@ class CertificateAuthority(CipherEntity):
         """
         Configura inicialmente la Autoridad de Certificación
         """
-        print(f"{BLUE}La Autoridad de Certificación se está configurando...{RESET}", end="")
+        print(f"{BLUE}La Autoridad de Certificación se está configurando...\n{RESET}", end="")
         
         (self.private_path_certificate / "serial_numbers").mkdir(parents=True, exist_ok=True)
         (self.private_path_certificate / "crl").mkdir(parents=True, exist_ok=True)

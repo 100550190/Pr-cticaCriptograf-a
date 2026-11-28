@@ -54,9 +54,11 @@ class CipherEntity:
         self.private_path_certificate.mkdir(parents=True, exist_ok=True)
         self.private_path_app.mkdir(parents=True, exist_ok=True)
 
+        pending_events = self.private_path_app / "Pending"
+        pending_events.mkdir(parents=True, exist_ok=True)
+
         if not (self.private_path_keys / f"{id_entity}.pem").exists():
             self.generate_keys(id_entity)
-        # self.generate_certificate !!! AQUÍ!!!
 
     def generate_keys(self, id_entity) -> None:
         """
@@ -207,7 +209,7 @@ class CipherEntity:
         Verifica que si certificado ha caducado, si aún no ha entrado en vigor o si es válido
         """
         if self.name != "CA":
-            print(f"{BLUE}{self.name} está verificando la validez del certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}", end=": ")
+            print(f"{BLUE}{self.name} está verificando la validez del certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}\n", end="")
         now = datetime.now(timezone.utc) # Se compara con el instante actual
         if certificate.not_valid_before_utc <= now <= certificate.not_valid_after_utc:
             return True
