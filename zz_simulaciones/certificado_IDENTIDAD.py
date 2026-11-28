@@ -1,6 +1,12 @@
 
 """
-Simulación X:¡
+Esta simulación pretende demostrar que el programa es capaz
+de detectar si un certificado es o no verídico. Para ello un
+atacante crea un certificado falso a nombre de un cliente real
+y se hace pasar por dicho cliente. Sin embargo, el servidor
+detecta que la firma del certificado no es válida y lo rechaza.
+
+Comprobación: verificación de certificado válido.
 """
 from utils.cipher_entities.client import Client
 from utils.cipher_entities.server import Server

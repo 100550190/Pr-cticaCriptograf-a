@@ -1,3 +1,12 @@
+"""
+Es un ataque ilustrativo que pretende simular a una entidad externa que intercepta
+la comunicación entre emisor y receptor e intenta desencriptar el mensaje. El ata-
+cante no debe ser capaz de desencriptar la llave de sesión de AES-GCM debido a que
+no posee la llave privada del receptor.
+
+Comprobación: el cifrado de la llave de sesión es fuerte.
+"""
+
 
 ################## SIMULACIÓN 1: INTERCAMBIO INFO
 

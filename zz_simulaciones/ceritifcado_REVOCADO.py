@@ -1,4 +1,12 @@
+"""
+Es una simulación que pretende demostrar que el programa es capaz de
+detectar si un certificado cualquier emitido por una CA verídica que
+está revocado. Para hacerlo se le pide a la CA su CRL donde lleva la
+cuenta de certificados revocados, verificando además si la CRL es 
+válida.
 
+Comprobación: verificación de revocación de certificado.
+"""
 ################## SIMULACIÓN 1: INTERCAMBIO INFO
 
 from utils.cipher_entities.client import Client
