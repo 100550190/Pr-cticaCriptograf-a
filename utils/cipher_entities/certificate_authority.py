@@ -8,7 +8,7 @@ from pathlib import Path
 import os, json, base64
 import datetime
 
-from utils.cipher_entities.cipher_entity import CipherEntity
+from utils.cipher_entities.cipher_entity import CipherEntity, BLUE, RESET
 from utils.cipher_entities.client import Client
 
 class CertificateAuthority(CipherEntity):
@@ -22,7 +22,7 @@ class CertificateAuthority(CipherEntity):
         """
         Configura inicialmente la Autoridad de Certificado
         """
-        print(f"La Autoridad de Certificado se está configurando...")
+        print(f"{BLUE}La Autoridad de Certificado se está configurando...{RESET}")
         (self.private_path_certificate / "serial_numbers").mkdir(parents=True, exist_ok=True)
         (self.private_path_certificate / "crl").mkdir(parents=True, exist_ok=True)
         if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
@@ -41,7 +41,7 @@ class CertificateAuthority(CipherEntity):
         """
         now = datetime.datetime.now(datetime.timezone.utc)
 
-        ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048) # Se genera una clave privada para la CA
+        ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072) # Se genera una clave privada para la CA
         ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Trusted CA"),]) # Además de un objeto nombre de X509 para la CA
 
         ca_cert = x509.CertificateBuilder(
@@ -94,8 +94,8 @@ class CertificateAuthority(CipherEntity):
         # Se extrae el SAN del CSR por si uno de los nombres alternativos coincide con el del cliente
         # El SAN es un objeto que permite asociar una o más identidades al mismo certificado
         san = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        dns_names = san.get_values_for_type(x509.DNSName) # Se sacan los nombres alternativos
-        if client.name not in dns_names: # Y se compara con el nombre del cliente
+        uris = san.get_values_for_type(x509.UniformResourceIdentifier)
+        if f"urn:uuid:{client.id_entity}" not in uris: # Se compara el ID almacenado en el certificado con el ID del cliente
             return False
         
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -143,9 +143,9 @@ class CertificateAuthority(CipherEntity):
         # Es necesario el constructor de antemano porque se debe crear una nueva CRL cada vez que se actualice,
         # ya que la CRL no se puede modificar directamennte
 
-        crl_path = self.private_path_certificate/self.name/"crl.pem" 
+        crl_path = self.private_path_certificate/"crl"/"crl.pem" 
         if crl_path.exists(): # Hay que comprobar si existe un CRL actualmente
-            with open(self.private_path_certificate/"crl.pem", "rb") as f:
+            with open(self.private_path_certificate/"crl"/"crl.pem", "rb") as f:
                 old_crl = x509.load_pem_x509_crl(f.read()) # Si existe, se carga
         else:
             old_crl = None # Si no existe se define a None para crearlo más adelante
@@ -161,7 +161,7 @@ class CertificateAuthority(CipherEntity):
 
         # Se crea el nuevo CRL firmando con la llave privada de la CA
         new_crl = builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
-        with open(self.private_path_certificate/"crl/crl.pem", "wb") as f: # Y se guarda
+        with open(self.private_path_certificate/"crl"/"crl.pem", "wb") as f: # Y se guarda
             f.write(new_crl.public_bytes(encoding=serialization.Encoding.PEM))
 
 if __name__ == "__main__":

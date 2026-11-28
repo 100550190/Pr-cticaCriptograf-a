@@ -49,8 +49,8 @@ def simular_intercambio():
 
     now = datetime.datetime.now(datetime.timezone.utc)
 
-    fake_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Alicia"),])
-    ca_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Trusted CA"),]) # SE HACE PASAR POR LA CA
+    fake_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, '"Alicia"'),])
+    ca_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, '"Trusted CA"'),]) # SE HACE PASAR POR LA CA
 
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     fake_client_cert = x509.CertificateBuilder(
@@ -102,7 +102,7 @@ def simular_intercambio():
     alicia_cert = server.read_certificate_bytes(alicia_pem)
 
     try: 
-        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.id_entity):
             raise ValueError("El certificado de Alicia no es bueno!!")
         else:
             print("El certificado de Alicia es bueno!!!")
@@ -131,7 +131,7 @@ def simular_intercambio():
     alicia_cert = benito.read_certificate_bytes(alicia_pem)
 
     try:
-        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.id_entity):
                 raise ValueError("El certificado de Alicia no es válido")
         else:
             print("El certificado de Alicia es válido")

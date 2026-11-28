@@ -50,7 +50,7 @@ def simular_intercambio():
         benito_pem = json.load(f)
     benito_cert = alicia.read_certificate_bytes(benito_pem)
     try:
-        if not alicia.validate_certificate(benito_cert, autoridad_global, benito.name, benito.id_entity):
+        if not alicia.validate_certificate(benito_cert, autoridad_global, benito.id_entity):
             raise ValueError("El certificado de Benito no es bueno!")
         else:
             print("El certificado de Benito es válido")
@@ -105,7 +105,7 @@ def simular_intercambio():
     alicia_cert = server.read_certificate_bytes(alicia_pem)
     
     try:
-        if not server.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not server.validate_certificate(alicia_cert, autoridad_global, alicia.id_entity):
                 raise ValueError("El certificado de Alicia no es válido")
         else:
             print("El certificado de Alicia es válido")
@@ -136,7 +136,7 @@ def simular_intercambio():
     alicia_cert = benito.read_certificate_bytes(alicia_pem)
     
     try:
-        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.name, alicia.id_entity):
+        if not benito.validate_certificate(alicia_cert, autoridad_global, alicia.id_entity):
             raise ValueError("El certificado de Alicia no es válido")
         else:
             print("El certificado de Alicia es válido")
