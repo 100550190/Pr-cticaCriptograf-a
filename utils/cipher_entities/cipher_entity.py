@@ -84,6 +84,7 @@ class CipherEntity:
             f.write(public_pem)
         with open(self.private_path_keys / f"{id_entity}.pem", "wb") as f:
             f.write(private_pem)
+        print(f"{GREEN}El par de llaves RSA para {self.name} se ha generado correctamente{RESET}")
 
         return id_entity
 
@@ -143,7 +144,10 @@ class CipherEntity:
         es aleatorio??
 
         """
+        print(f"{BLUE}{self.name} está generando una clave de sesión para AES-GCM...{RESET}")
+        print(f"{GREEN}Clave de sesión de AES-GCM generada correctamente{RESET}")
         return AESGCM.generate_key(256) # Clave de Algoritmo AES
+        
 
     # MÉTODOS DE FIRMA: FIRMAR Y VERIFICAR
 
@@ -151,6 +155,7 @@ class CipherEntity:
         """
         Firmar un dato utilizando la clave privada.
         """
+        print(f"{BLUE}{self.name} está firmando un mensaje usando su clave privada, el esquema de padding RSA-PSS y la función de hash SHA-256{RESET}")
         client_private_k = self.get_own_key()
         secure_padding = padding.PSS(padding.MGF1(hashes.SHA256()),padding.PSS.MAX_LENGTH)
         hashed = hashes.SHA256()
@@ -164,6 +169,7 @@ class CipherEntity:
         Verifica con la clave pública, devuelve falso si falla al 
         captar una excepción
         """
+        print(f"{BLUE}{self.name} está verificando la firma usando la clave pública del emisor del mensaje{RESET}")
         try: # Verifica con la clave publica, excepcion si falla
             padd = padding.PSS(padding.MGF1(hashes.SHA256()), padding.PSS.MAX_LENGTH)
             public_key.verify(signature, data,padd, hashes.SHA256())
@@ -342,7 +348,7 @@ class CipherEntity:
         """
         Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
         """
-        print(f"{BLUE}Generando CSR de la entidad {self.name}...{RESET}")
+        print(f"{BLUE}{self.name} está generando un CSR para soliticar un certificado...{RESET}")
         private_key = self.get_own_key()
         
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, self.name)]) # Establece el common name del certificado

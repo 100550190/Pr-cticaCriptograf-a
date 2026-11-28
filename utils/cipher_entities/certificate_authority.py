@@ -8,7 +8,7 @@ from pathlib import Path
 import os, json, base64
 import datetime
 
-from utils.cipher_entities.cipher_entity import CipherEntity, BLUE, RESET
+from utils.cipher_entities.cipher_entity import CipherEntity, BLUE, RESET, RED, GREEN
 from utils.cipher_entities.client import Client
 
 class CertificateAuthority(CipherEntity):
@@ -20,20 +20,21 @@ class CertificateAuthority(CipherEntity):
 
     def ca_set_up(self):
         """
-        Configura inicialmente la Autoridad de Certificado
+        Configura inicialmente la Autoridad de Certificación
         """
-        print(f"{BLUE}La Autoridad de Certificado se está configurando...{RESET}")
+        print(f"{BLUE}La Autoridad de Certificación se está configurando...{RESET}")
         (self.private_path_certificate / "serial_numbers").mkdir(parents=True, exist_ok=True)
         (self.private_path_certificate / "crl").mkdir(parents=True, exist_ok=True)
         if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
+            print(f"{GREEN}La Autoridad de Certificación ha creado un certificado autofirmado{RESET}")
             self.generate_certificate()
         else:
             try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo
                 self.cer_verify_revoked(self.get_certificate(self.id_entity), self)
-                print(f"La entidad {self.name} ya tiene un certificado válido")
+                print(f"{RED}La entidad {self.name} ya tiene un certificado válido{RESET}")
             except:
                 self.generate_certificate()
-                print(f"La Autoridad de Certificado ha generado un certificado autofirmado")
+                print(f"{GREEN}La Autoridad de Certificación ha creado un certificado autofirmado{RESET}")
 
     def generate_certificate(self):
         """
@@ -85,10 +86,13 @@ class CertificateAuthority(CipherEntity):
         """
         Emite un certificado a un cliente usando una CSR
         """
+        print(f"{BLUE}La Autoridad de Certificación está validando si emitir un certificado para la CSR de {client.name}")
         if not csr.is_signature_valid: # Si la firma de la petición es válida
+            print(f"{RED}La firma de la CSR no es válida y la Autoridad de Certificación la ha rechazado{RESET}")
             return False 
         csr_name = csr.subject.get_attributes_for_oid(NameOID.COMMON_NAME) # Se extrae el nombre del CSR
         if not csr_name or csr_name[0].value != client.name: # Si no contiene nombre o si no es igual al del cliente
+            print(f"{RED}El nombre común asociado a la CSR no corresponde con el nombre del cliente{RESET}")
             return False
         
         # Se extrae el SAN del CSR por si uno de los nombres alternativos coincide con el del cliente
@@ -96,6 +100,7 @@ class CertificateAuthority(CipherEntity):
         san = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         uris = san.get_values_for_type(x509.UniformResourceIdentifier)
         if f"urn:uuid:{client.id_entity}" not in uris: # Se compara el ID almacenado en el certificado con el ID del cliente
+            print(f"{RED}El UUID asociado al SAN de la CSR no corresponde con el UUID del cliente{RESET}")
             return False
         
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -124,6 +129,7 @@ class CertificateAuthority(CipherEntity):
             f.write(str(certificate.serial_number).encode()) # Se guarda el número de serie del certificado
         with open(client.private_path_certificate/f"{client.id_entity}.pem", "wb") as f:
             f.write(certificate.public_bytes(encoding=serialization.Encoding.PEM))
+        print(f"{GREEN}La Autoridad de Certificación ha emitido un certificado para {client.name}{RESET}")
         return certificate
 
     def update_crl(self, cert: x509.Certificate):
@@ -132,6 +138,8 @@ class CertificateAuthority(CipherEntity):
         """
         # La CRL (Ceritificate Revocation List) es una lista de números de serie correspondiente a certificados revocados
         # Se implementa directamente como una clase de X509
+
+        print(f"{BLUE}La Autoridad de Certificado está accediendo a la CRL para añadir un certificado revocado")
 
         ca_cert = self.get_certificate(self.id_entity) # Se necesita el certificado CA y el instante de tiempo actual
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -163,6 +171,8 @@ class CertificateAuthority(CipherEntity):
         new_crl = builder.sign(private_key=ca_key, algorithm=hashes.SHA256())
         with open(self.private_path_certificate/"crl"/"crl.pem", "wb") as f: # Y se guarda
             f.write(new_crl.public_bytes(encoding=serialization.Encoding.PEM))
+
+        print(f"{GREEN}El certificado de {cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value} ha sido revocado{RESET}")
 
 if __name__ == "__main__":
     pass

@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.exceptions import InvalidSignature, InvalidTag
 from pathlib import Path
 
-from utils.cipher_entities.cipher_entity import CipherEntity
+from utils.cipher_entities.cipher_entity import CipherEntity, BLUE, GREEN, RESET, RED
 
 class Client(CipherEntity): 
     def __init__(self, name, id_client):
@@ -22,9 +22,12 @@ class Client(CipherEntity):
         """
         Cifrado de la clave de sesión mediante RSA.
         """
+        print(f"{BLUE}{self.name} está encriptando la llave sesión mediante RSA-OAEP, con la clave pública "
+               f"del destinatario y utilizando padding MFG1 y función hash SHA-256.{RESET}")
         encrypted_key = reciever_public_key.encrypt( # Encripta la llave AES
             session_key, padding.OAEP(padding.MGF1(hashes.SHA256()),
             hashes.SHA256(), None))
+        print(f"{GREEN}La clave de sesión ha sido encriptada con éxito{RESET}")
         return encrypted_key
 
     def encrypt_message(self, 
@@ -45,11 +48,15 @@ class Client(CipherEntity):
         brevemente AES-GCM con CBC y con Fernet.
         """
 
+        print(f"{BLUE}{self.name} está encriptando el mensaje mediante AES-GCM, con un nonce aleatorio y datos adicionales (AAD){RESET}")
+
         nonce = os.urandom(12)
         session_id = os.urandom(12) 
         self.prev_sessions.add(session_id)
         associated_data = f"{self.id_entity}|{id_receiver}|{self.b64e(session_id)}".encode("utf-8") # Identificacion de quien y a quien
         encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
+
+        print(f"{GREEN}{self.name} ha encriptado el mensaje correctamente{RESET}")
 
         return associated_data,nonce,encrypted_text,session_id
     
@@ -59,8 +66,12 @@ class Client(CipherEntity):
         el canal seguro.
         """
 
+        print(f"{BLUE}{self.name} está desencriptando la clave de sesión con su clave privada{RESET}")
+
         pr_key = self.get_own_key()
         padd = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None)    
+
+        print(f"{GREEN}{self.name} ha desencriptado la clave de sesión correctamente.{RESET}")
 
         return pr_key.decrypt(encrypted_key, padd)
 
@@ -81,8 +92,12 @@ class Client(CipherEntity):
         utiliza la clave pública para descifrar. Devuelve el mensaje
         descifrado y la clave de sesión
         """
+
+        print(f"{BLUE}{self.name} está desencriptando el mensaje con la clave de sesión AES-GCM{RESET}")
+
         if self.b64d(message["session_id"]) in self.prev_sessions:
-            raise ValueError("Ataque de replicación!")
+            print(f"{RED}El mensaje había sido recibido previamente{RESET}")
+            raise ValueError(f"{RED}Ataque de replicación!{RESET}")
 
         cert = self.read_certificate_bytes(message["certificate"])
         public_key = cert.public_key()
@@ -94,15 +109,17 @@ class Client(CipherEntity):
         data = f"{id}|{message["receiver"]}|{message["session_id"]}".encode("utf-8")
 
         if message["receiver"] != self.id_entity: # Si lo ha recibido quien no es
-            raise ValueError("El mensaje va dirigido a otro usuario.")
+            raise ValueError(f"{RED}El mensaje va dirigido a otro usuario.{RESET}")
         if not self.verify(data + encrypted_key + nonce + encrypted_text, signature, public_key):
-            raise ValueError("Firma inválida.") # Si la firma no coincide, fuera
+            raise ValueError(f"{RED}Firma inválida.{RESET}") # Si la firma no coincide, fuera
 
         session_key = self.decrypt_session_key(encrypted_key) # Desencripta AES
         try:
             text = AESGCM(session_key).decrypt(nonce, encrypted_text, data) # Desencripta AES
         except InvalidTag:
+            print(f"{RED}El mensaje ha sido modificado y su firma no coincide.{RESET}")
             raise ValueError("Mensaje modificado.")
+        print(f"{GREEN}El mensaje ha sido desencriptado correctamente{RESET}")
 
 
         # Si todas las comprobaciones han funcionado, el ID de sesión es correcto y se puede conservar
