@@ -22,12 +22,13 @@ class Client(CipherEntity):
         """
         Cifrado de la clave de sesión mediante RSA.
         """
-        print(f"{BLUE}{self.name} está encriptando la llave sesión mediante RSA-OAEP, con la clave pública "
-               f"del destinatario y utilizando padding MFG1 y función hash SHA-256.{RESET}")
+        print(f"{BLUE}{self.name} está encriptando la clave sesión mediante RSA-OAEP, con la clave pública "
+               f"del destinatario y utilizando padding MFG1 y función hash SHA-256{RESET}", end=": ")
         encrypted_key = reciever_public_key.encrypt( # Encripta la llave AES
             session_key, padding.OAEP(padding.MGF1(hashes.SHA256()),
             hashes.SHA256(), None))
-        print(f"{GREEN}La clave de sesión ha sido encriptada con éxito{RESET}")
+        input("...")
+        print(f"{GREEN}### [La clave de sesión ha sido encriptada con éxito] ###{RESET}")
         return encrypted_key
 
     def encrypt_message(self, 
@@ -48,7 +49,7 @@ class Client(CipherEntity):
         brevemente AES-GCM con CBC y con Fernet.
         """
 
-        print(f"{BLUE}{self.name} está encriptando el mensaje mediante AES-GCM, con un nonce aleatorio y datos adicionales (AAD){RESET}")
+        print(f"{BLUE}{self.name} está encriptando el mensaje mediante AES-GCM, \ncon un nonce aleatorio y datos adicionales (AAD){RESET}", end=": ")
 
         nonce = os.urandom(12)
         session_id = os.urandom(12) 
@@ -56,7 +57,8 @@ class Client(CipherEntity):
         associated_data = f"{self.id_entity}|{id_receiver}|{self.b64e(session_id)}".encode("utf-8") # Identificacion de quien y a quien
         encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
 
-        print(f"{GREEN}{self.name} ha encriptado el mensaje correctamente{RESET}")
+        input("...")
+        print(f"{GREEN}### [{self.name} ha encriptado el mensaje correctamente] ###{RESET}")
 
         return associated_data,nonce,encrypted_text,session_id
     

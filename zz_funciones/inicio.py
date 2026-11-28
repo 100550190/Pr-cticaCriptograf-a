@@ -19,6 +19,12 @@ from pathlib import Path
 from flask import Flask, render_template, request, jsonify
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+RED = "\033[31m"
+GREEN = "\033[32m"
+YELL = "\033[33m"
+BLUE = "\033[34m"
+BOLD = "\033[1m"
+RESET = "\033[0m"
 sys.path.insert(0, str(BASE_DIR))
 
 public_channel = BASE_DIR / "public_channel"
@@ -29,7 +35,6 @@ certicate_authority = CertificateAuthority()
 # SIMULANDO ESTE INTERCAMBIO PORQUE ESTÁ FUERA DE LOS REQUISITOS, SE PREGUNTA ANTES
 # PARA QUÉ USUARIO DE LOS QUE EXISTEN (O NO) SE ESTÁ REALIZANDO LA SIMULACIÓN!
 
-USER,USER_ID = input("¿Simular para qué usuario? [NOMBRE,ID]: ").lower().split(",")
 
 app = Flask(
     __name__,
@@ -55,7 +60,7 @@ def register_page():
 
 @app.route("/login", methods=["POST"])
 def login():
-
+    USER,USER_ID = input("¿Simular para qué usuario? [NOMBRE,ID]: ").lower().split(",")
     # SE OBVIA EL INTERCAMBIO TLS NECESARIO INICIAL, PORQUE ESTÁ FUERA
     # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
     # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
@@ -101,8 +106,6 @@ def login():
     try:
         if not alicia.validate_certificate(server_cer, certicate_authority, server.name, server.id_entity):
             raise ValueError("El certificado del servidor no es válido")
-        else:
-            print("El certificado del servidor es válido")
     except Exception as e:
         print(e)
         return
@@ -197,7 +200,8 @@ def login():
     
     os.remove(alicia_channel) # Se elimina por el mismo motivo
 
-    print("ALICIA HA RECIBIDO EL MENSAJE!")
+    print(f"\n{BOLD}{GREEN}\n###### {USER} HA RECIBIDO EL MENSAJE ######\n{RESET}")
+
 
     # LA RESPUESTA HTTPS SE MANIFIESTA ASÍ:
     
@@ -213,19 +217,19 @@ def login():
 
     # EL SERVIDOR VERIFICA LA CONTRASEÑA. SI NO DA EL OK ALICIA LO SABE.
     if not obj or not bcrypt.checkpw(password.encode("utf-8"), obj[4]):
-            return jsonify(ok=False, error="Teléfono o contrasena incorrectos"), 400
+            return jsonify(ok=False, error="Error en los datos especificados. Vuelve a intentarlo más tarde."), 400
 
     return jsonify(ok=True, message=f"Sesión iniciada")
 
 "Benito,d38b689d-eaff-42a8-8d11-0fdccba884f5"
 @app.route("/register", methods=["POST"])
 def sign_in():
-
+    USER,USER_ID = input("¿Simular para qué usuario? [NOMBRE,ID]: ").lower().split(",")
     # SE OBVIA EL INTERCAMBIO TLS NECESARIO INICIAL, PORQUE ESTÁ FUERA
     # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
     # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
 
-    alicia = Client(USER, USER_ID)
+    user = Client(USER, USER_ID)
     server = Server()
     
     # LO PRIMERO DEBERÁ SER VALIDAR LA IDENTIDAD DEL SERVIDOR Y DE ALICIA PARA LA COMUNICACIÓN.
@@ -250,28 +254,26 @@ def sign_in():
     # CUANDO EL FORMULARIO ESTÁ LISTO, EN PRIMER LUGAR ALICIA DEBE OBTENER LA CLAVE
     # PÚBLICA DEL SERVIDOR, PARA LO CUAL HARÁN USO DE SUS CERTIFICADOS
 
-    alicia_csr = alicia.generate_csr(certicate_authority)
+    user_csr = user.generate_csr(certicate_authority)
     server_csr = server.generate_csr(certicate_authority)
 
-    if alicia_csr:
-        alicia_cer = certicate_authority.issue_certificate(alicia_csr, alicia)
+    if user_csr:
+        user_cer = certicate_authority.issue_certificate(user_csr, user)
     if server_csr:
         server_cer = certicate_authority.issue_certificate(server_csr, server)
 
-    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+    user_channel = public_channel / f"{user.id_entity}.json"
 
-    with open(alicia_channel, "w") as f:
+    with open(user_channel, "w") as f:
         f.write(json.dumps(server.get_certificate_bytes(server.id_entity)))
 
-    with open(alicia_channel, "r") as f:
+    with open(user_channel, "r") as f:
         cer_bytes = json.load(f)
-    server_cer = alicia.read_certificate_bytes(cer_bytes)
+    server_cer = user.read_certificate_bytes(cer_bytes)
 
     try:
-        if not alicia.validate_certificate(server_cer, certicate_authority, server.id_entity):
+        if not user.validate_certificate(server_cer, certicate_authority, server.id_entity):
             raise ValueError("El certificado del servidor no es válido")
-        else:
-            print("El certificado del servidor es válido")
     except Exception as e:
         print(e)
         return jsonify(ok=False, error="No se ha podido completar el registro"), 400
@@ -281,38 +283,38 @@ def sign_in():
     # SE PREPARA EL MENSAJE EN UN FORMATO JSON PARA PODER ENVIARLO.
 
 
-    session_key = alicia.session_key() # Clave robusta AES-GCM
+    session_key = user.session_key() # Clave robusta AES-GCM
     server_public_key = server_cer.public_key() # Clave pública del servidor
-    encrypted_session_key = alicia.encrypt_session_key(session_key=session_key,
+    encrypted_session_key = user.encrypt_session_key(session_key=session_key,
                                                        reciever_public_key=server_public_key)
 
     # MENSAJE A ENVIAR: CONTIENE TODA LA INFORMACIÓN PARA REGISTRAR AL USUARIO
-    form = alicia.form_message_creation(password=password,
+    form = user.form_message_creation(password=password,
                                         name=name,
                                         prefix=prefix,
                                         tel=tel) 
 
     # SE CIFRA EL MENSAJE ENTERO UTILIZANDO LA CLAVE DE SESIÓN SIMÉTRICA (AES-GCM)
-    associated_data_a,nonce_a,encrypted_text_a,session_id_a = alicia.encrypt_message(session_key=session_key,
+    associated_data_a,nonce_a,encrypted_text_a,session_id_a = user.encrypt_message(session_key=session_key,
                                                                              id_receiver=server.id_entity,
                                                                              event=form)
 
     data = associated_data_a + encrypted_session_key + nonce_a + encrypted_text_a # Información completa del mensaje
 
     # SE FIRMA EL MENSAJE CPOMPLETO PARA DETECTAR CUALQUIER MODIFICACIÓN
-    signature = alicia.sign_data(data)
+    signature = user.sign_data(data)
 
-    # ALICIA ENVÍA EL MENSAJE FINAL, QUE CONTIENE LA FIRMA, EL AAD, EL NÚMERO ALEATORIO
+    # "ALICIA" ENVÍA EL MENSAJE FINAL, QUE CONTIENE LA FIRMA, EL AAD, EL NÚMERO ALEATORIO
     # LA INFORMACIÓN CIFRADA SIMÉTRICAMENTE Y LA CLAVE DE SESIÓN CIFRADA ASIMÉTRICAMENTE.
 
-    message_alicia = alicia.get_final_message(encrypted_session_key=encrypted_session_key,
+    message_user = user.get_final_message(encrypted_session_key=encrypted_session_key,
                                               session_id=session_id_a,
                                               id_receiver=server.id_entity,
                                               nonce=nonce_a,
                                               encrypted_text=encrypted_text_a,
                                               signature=signature)
     
-    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity)
+    message_user["certificate"] = user.get_certificate_bytes(user.id_entity)
 
     # SE ESCRIBE EN EL CANAL PÚBLICO DEL SERVIDOR (SIMULA EL ENVÍO A TRAVÉS DE INTERNET) (1)
     # EL SERVIDOR PUEDE LEER EL MENSAJE (2)
@@ -320,7 +322,7 @@ def sign_in():
     # (1)
     server_channel = public_channel / f"{server.id_entity}.json"
     with open(server_channel, "w") as f:
-        f.write(json.dumps(message_alicia))
+        f.write(json.dumps(message_user))
     
     # (2)
     time.sleep(2)
@@ -329,7 +331,7 @@ def sign_in():
     
     os.remove(server_channel)
 
-    print("#### EL SERVER HA RECIBIDO EL MENSAJE ####")
+    print(f"{BOLD}{GREEN}\n###### EL SERVER HA RECIBIDO EL MENSAJE ######\n{RESET}")
     # SERVER VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
     mensaje_recibido = server.decrypt_message(public_message)
@@ -337,7 +339,7 @@ def sign_in():
     # EL SERVIDOR AHORA CIFRARÁ EL MSENSAJE DE VUELTA, 
     # PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN
     associated_data_s,nonce_s,encrypted_text_s,session_id_s = server.encrypt_message(session_key=session_key,
-                                                                  id_receiver=alicia.id_entity,
+                                                                  id_receiver=user.id_entity,
                                                                   event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
 
     # IMPORTANTE: AHORA LOS DATOS SON AAD, NONCE Y ENCRYPTED TEXT, YA NO HAY CLAVE SIMÉTRICA CIFRADA
@@ -356,7 +358,7 @@ def sign_in():
     # DE ALICIA, ENVIÁNDOLO CIFRADO A TRAVÉS DE INTERNET (1) Y ALICIA LO PUEDE RECIBIR (2)
 
     # (1)
-    alicia_channel = public_channel / f"{alicia.id_entity}.json"
+    alicia_channel = public_channel / f"{user.id_entity}.json"
     with open(alicia_channel, "w") as f:
         f.write(json.dumps(event_session))
     
@@ -368,9 +370,9 @@ def sign_in():
     
     os.remove(alicia_channel) # Se eliminan canales repetidos para mejorar la legibilidad, ya que es una simulación
 
-    print("ALICIA HA RECIBIDO EL MENSAJE")
+    print(f"{BOLD}{GREEN}\n###### {USER} HA RECIBIDO EL MENSAJE ######\n{RESET}")
 
-    msg = alicia.decrypt_session_message(s_message=public_message,
+    msg = user.decrypt_session_message(s_message=public_message,
                                          public_key=server_public_key,
                                          session_key=session_key,
                                          session_id=session_id_s)
@@ -389,4 +391,4 @@ def sign_in():
 if __name__ == "__main__":
     print("[main] arrancando servidor")
     Server().create_tables()
-    app.run(debug=True)
+    app.run(debug=True, use_reloader=False)
