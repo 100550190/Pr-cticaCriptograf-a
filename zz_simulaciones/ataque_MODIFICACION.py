@@ -5,7 +5,8 @@ del mensaje enviado, cualquier cambio que este realice en la información (bien 
 nonce, en el mensaje encriptado o en cualquier otro de los campos), va a poder
 detectarse a través de la firma.
 
-Comprobación: al verificar la firma se detecta el cambio"""
+Comprobación: al verificar la firma se detecta el cambio.
+"""
 import json
 import os
 import time

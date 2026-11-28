@@ -22,8 +22,8 @@ class CertificateAuthority(CipherEntity):
         """
         Configura inicialmente la Autoridad de Certificación
         """
-        print(f"{BLUE}La Autoridad de Certificación se está configurando...\n{RESET}", end="")
-        
+        print(f"{BLUE}La Autoridad de Certificación se está configurando{RESET}", end=" ")
+        input("...")
         (self.private_path_certificate / "serial_numbers").mkdir(parents=True, exist_ok=True)
         (self.private_path_certificate / "crl").mkdir(parents=True, exist_ok=True)
         if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
@@ -66,11 +66,12 @@ class CertificateAuthority(CipherEntity):
             decipher_only=False,), critical= True # Si la clave solo se puede usar para descifrar
         ).sign(ca_key, hashes.SHA256()) # Y por último lo firma con un hash y la llave privada
 
+        passphrase = self.ask_passphrase()
         private_pem = ca_key.private_bytes(
                     encoding=serialization.Encoding.PEM,
                     format=serialization.PrivateFormat.PKCS8,
                     ### cambiar password por una contraseña mucho más robusta
-                    encryption_algorithm=serialization.BestAvailableEncryption(b"password"),)
+                    encryption_algorithm=serialization.BestAvailableEncryption(passphrase),)
         certificate_pem = ca_cert.public_bytes(
                     encoding=serialization.Encoding.PEM,)
         

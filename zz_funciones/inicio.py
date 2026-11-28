@@ -167,7 +167,7 @@ def login():
     
     os.remove(server_channel) # Para evitar una sobrecarga de archivos en las simulaciones de nuestro programa, estos canales se van borrando en cada comunicación
 
-    print("SERVER HA LEÍDO EL MENSAJE!")
+    print(f"\n{BOLD}{GREEN}\n###### EL SERVER HA LEÍDO EL MENSAJE ######\n{RESET}")
     # SERVER VERIFICA LA FIRMA, OTROS CAMPOS ÚTILES Y DESCIFRA EL TEXTO
 
     mensaje_recibido = server.decrypt_message(public_message)

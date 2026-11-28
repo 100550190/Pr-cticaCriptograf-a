@@ -3,8 +3,8 @@ import json
 import os
 import uuid
 
+from getpass import getpass
 from pathlib import Path
-
 from datetime import datetime, timezone
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -30,6 +30,7 @@ class CipherEntity:
     def __init__(self, id_entity, name):
         self.id_entity = id_entity
         self.name = name 
+        self._private_key = None # CLAVE PRIVADA A LA QUE SE HA ACCEDIDO EN ALGÚN PUNTO DE LA SESIÓN, PARA EVITAR TENER QUE PONER LA CONTRASEÑA DEMASIADAS VECES
         self.private_path_keys = BASE_DIR / "private_channel" / self.name / "private_keys"
         self.private_path_certificate = BASE_DIR / "private_channel" / self.name / "certificates"
         self.private_path_app = BASE_DIR / "private_channel" / self.name / "SafeTogether"
@@ -60,13 +61,25 @@ class CipherEntity:
         if not (self.private_path_keys / f"{id_entity}.pem").exists():
             self.generate_keys(id_entity)
 
+    def ask_passphrase(self) -> bytes:
+        """Pide la contraseña de la clave privada hasta que no esté vacía"""
+        if self._private_key:
+            return self._private_key
+        while True:
+            passphrase = getpass(f"{BLUE}[CONSULTA CONTRASEÑA EN SISTEMA OPERATIVO DE {self.name}]{RESET} ... ")
+            if passphrase:
+                self._private_key = passphrase.encode()
+                return passphrase.encode()
+            print(f"{RED}La contraseña no puede estar vacía{RESET}")
+
     def generate_keys(self, id_entity) -> None:
         """
         Simula la creación de claves públicas y privadas. No lo hace la aplicación,
         es cada usuario o entidad la que la crea desde su sistema operativo.
         """
 
-        print(f"{BLUE}{self.name} está generando sus claves privada y pública para la sesión con RSA{RESET}",end=": ")
+
+        passphrase = self.ask_passphrase()
 
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         public_key = private_key.public_key()
@@ -75,7 +88,7 @@ class CipherEntity:
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             ### cambiar password por una contraseña mucho más robusta
-            encryption_algorithm=serialization.BestAvailableEncryption(b"password"),
+            encryption_algorithm=serialization.BestAvailableEncryption(passphrase),
         )
         public_pem = public_key.public_bytes(
             encoding=serialization.Encoding.PEM,
@@ -87,7 +100,7 @@ class CipherEntity:
         with open(self.private_path_keys / f"{id_entity}.pem", "wb") as f:
             f.write(private_pem)
         input("...")
-        print(f"{GREEN}El par de llaves RSA para {self.name} se ha generado correctamente{RESET}")
+        print(f"{GREEN}El par de claves RSA para {self.name} se ha generado correctamente{RESET}")
 
         return id_entity
 
@@ -134,8 +147,10 @@ class CipherEntity:
         """
         La entidad carga su propia clave privada
         """
+
+        passphrase = self.ask_passphrase()
         with open(self.private_path_keys / f"{self.id_entity}.pem", "rb") as f:
-            private_key = serialization.load_pem_private_key(f.read(), b"password")
+            private_key = serialization.load_pem_private_key(f.read(), passphrase)
         return private_key
     
     def session_key(self):
@@ -159,7 +174,7 @@ class CipherEntity:
         """
         Firmar un dato utilizando la clave privada.
         """
-        print(f"{BLUE}{self.name} está firmando un mensaje usando su clave privada, \nel esquema de padding RSA-PSS y la función de hash SHA-256{RESET}", end=": ")
+        print(f"{BLUE}{self.name} está firmando un mensaje usando su clave privada, \nel esquema de padding RSA-PSS y la función de hash SHA-256{RESET}\n",)
         client_private_k = self.get_own_key()
         secure_padding = padding.PSS(padding.MGF1(hashes.SHA256()),padding.PSS.MAX_LENGTH)
         hashed = hashes.SHA256()
