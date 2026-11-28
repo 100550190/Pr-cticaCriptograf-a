@@ -104,11 +104,11 @@ def login():
     server_cer = alicia.read_certificate_bytes(cer_bytes)
 
     try:
-        if not alicia.validate_certificate(server_cer, certicate_authority, server.name, server.id_entity):
+        if not alicia.validate_certificate(server_cer, certicate_authority, server.id_entity):
             raise ValueError("El certificado del servidor no es válido")
     except Exception as e:
         print(e)
-        return
+        return jsonify(ok=False, error="No se ha podido completar el registro"), 400
 
     # CUANDO EL FORMULARIO ESTÁ LISTO Y LAS IDENTIDADES CONFIRMADAS, SE ENCRIPTA CON LA CLAVE DE SESIÓN Y SE FIRMA
     # ALICIA ANTES DEBE CREAR UNA CLAVE DE SESIÓN Y ENCRIPTARLA. UTILIZARÁ LA CLAVE
@@ -205,13 +205,13 @@ def login():
 
     # LA RESPUESTA HTTPS SE MANIFIESTA ASÍ:
     
-    session_key, decrypted_msg_a = alicia.decrypt_session_message(s_message=public_message,
-                                                                public_key=server_public_key,
-                                                                session_key=session_key,
-                                                                session_id=session_id_s
-    )
+    msg = alicia.decrypt_session_message(s_message=public_message,
+                                        public_key=server_public_key,
+                                        session_key=session_key,
+                                        session_id=session_id_s
+)
 
-    print(decrypted_msg_a)
+    print(msg[1])
     # EL SERVIDOR NO DA EL OK, NO INICIA SESIÓN Y ALICIA LO SABE
     obj = server.get_user_by_phone(prefix, tel)
 
