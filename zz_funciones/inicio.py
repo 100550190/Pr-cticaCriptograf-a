@@ -24,6 +24,13 @@ sys.path.insert(0, str(BASE_DIR))
 public_channel = BASE_DIR / "public_channel"
 certicate_authority = CertificateAuthority()
 
+# ES IMPORTANTE MENCIONAR QUE EN EL INTERCAMBIO TLS INICIAL, EL FORMULARIO HTTPS
+# QUE ENVIÓ ALICIA AL SERVIDOR YA CONTENDRÍA EL NOMBRE Y EL ID. COMO NO SE ESTÁ
+# SIMULANDO ESTE INTERCAMBIO PORQUE ESTÁ FUERA DE LOS REQUISITOS, SE PREGUNTA ANTES
+# PARA QUÉ USUARIO DE LOS QUE EXISTEN (O NO) SE ESTÁ REALIZANDO LA SIMULACIÓN!
+
+USER,USER_ID = input("¿Simular para qué usuario? [NOMBRE,ID]: ").lower().split(",")
+
 app = Flask(
     __name__,
     template_folder=str(BASE_DIR / "utils" / "templates"),
@@ -53,7 +60,7 @@ def login():
     # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
     # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
 
-    alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
+    alicia = Client(USER, USER_ID)
     server = Server()
     
     # ALICIA SE ENCUENTRA RELLENANDO EL FORMULARIO
@@ -210,6 +217,7 @@ def login():
 
     return jsonify(ok=True, message=f"Sesión iniciada")
 
+"Benito,d38b689d-eaff-42a8-8d11-0fdccba884f5"
 @app.route("/register", methods=["POST"])
 def sign_in():
 
@@ -217,7 +225,7 @@ def sign_in():
     # DE LOS REQUISITOS DEL TRABAJO. LA INSTANCIACIÓN DE ALICIA REPRESENTA
     # UN CLIENTE QUE HA ACCEDIDO A LA WEB DE FORMA SEGURA (HTTPS)
 
-    alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
+    alicia = Client(USER, USER_ID)
     server = Server()
     
     # LO PRIMERO DEBERÁ SER VALIDAR LA IDENTIDAD DEL SERVIDOR Y DE ALICIA PARA LA COMUNICACIÓN.
@@ -260,13 +268,14 @@ def sign_in():
     server_cer = alicia.read_certificate_bytes(cer_bytes)
 
     try:
-        if not alicia.validate_certificate(server_cer, certicate_authority, server.name, server.id_entity):
+        if not alicia.validate_certificate(server_cer, certicate_authority, server.id_entity):
             raise ValueError("El certificado del servidor no es válido")
         else:
             print("El certificado del servidor es válido")
     except Exception as e:
         print(e)
-        return
+        return jsonify(ok=False, error="No se ha podido completar el registro"), 400
+
 
     # AHORA SE PROCEDERÁ A CIFRAR EL MENSAJE CON LA CLAVE DE SESIÓN (QUE SE CIFRÓ CON LA CLAVE PÚBLICA), 
     # SE PREPARA EL MENSAJE EN UN FORMATO JSON PARA PODER ENVIARLO.
