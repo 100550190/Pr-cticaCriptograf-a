@@ -88,7 +88,8 @@ class CertificateAuthority(CipherEntity):
         """
         Emite un certificado a un cliente usando una CSR
         """
-        print(f"{BLUE}La Autoridad de Certificación está validando si emitir un certificado para la CSR de {client.name}")
+        print(f"{BLUE}La Autoridad de Certificación está validando si emitir un certificado para la CSR de {client.name}", end=": ")
+        input("...")
         if not csr.is_signature_valid: # Si la firma de la petición es válida
             print(f"{RED}La firma de la CSR no es válida y la Autoridad de Certificación la ha rechazado{RESET}")
             return False 
@@ -131,7 +132,7 @@ class CertificateAuthority(CipherEntity):
             f.write(str(certificate.serial_number).encode()) # Se guarda el número de serie del certificado
         with open(client.private_path_certificate/f"{client.id_entity}.pem", "wb") as f:
             f.write(certificate.public_bytes(encoding=serialization.Encoding.PEM))
-        print(f"{GREEN}La Autoridad de Certificación ha emitido un certificado para {client.name}{RESET}")
+        print(f"{GREEN}### [CERTIFICADO EMITIDO PARA {client.name.upper()}] ###{RESET}")
         return certificate
 
     def update_crl(self, cert: x509.Certificate):

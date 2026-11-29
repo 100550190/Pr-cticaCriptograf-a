@@ -64,9 +64,12 @@ def simular_intercambio():
             raise ValueError("El certificado de Benito no es bueno!")
     except Exception as e:
         print(e)
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
+        try:
+            os.remove(alicia_channel)
+            os.remove(benito_channel)
+            os.remove(server_channel)
+        except FileNotFoundError:
+            pass
         return
          
 
@@ -125,10 +128,15 @@ def simular_intercambio():
                 raise ValueError("El certificado de Alicia no es válido")
     except Exception as e:
         print(e)
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
+        try:
+            os.remove(alicia_channel)
+            os.remove(benito_channel)
+            os.remove(server_channel)
+        except FileNotFoundError:
+            pass
         return
+
+    
 
     # SI ES BUENO EL SERVIDOR LE REENVÍA EL MENSAJE A BENITO
 
@@ -154,19 +162,26 @@ def simular_intercambio():
             raise ValueError("El certificado de Alicia no es válido")
     except Exception as e:
         print(e)
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
+        try:
+            os.remove(alicia_channel)
+            os.remove(benito_channel)
+            os.remove(server_channel)
+        except FileNotFoundError:
+            pass
         return
 
     try:
         final_session_key,mensaje_recibido = benito.decrypt_message(public_message)
     except Exception as e:
         print(f"\n{e}")
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
-        return
+        try:
+            os.remove(alicia_channel)
+            os.remove(benito_channel)
+            os.remove(server_channel)
+        except FileNotFoundError:
+            pass 
+        finally:     
+            return
 
     print("\n ###### CORRUPCIÓN NO DETECTADA: PRUEBA FALLIDA #####")
 

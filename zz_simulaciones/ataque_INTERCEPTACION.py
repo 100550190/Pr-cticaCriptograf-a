@@ -69,9 +69,12 @@ def simular_intercambio():
             print("El certificado de Benito es válido")
     except Exception as e:
         print(e)
-        os.remove(alicia_channel)
-        os.remove(benito_channel)
-        os.remove(server_channel)
+        try:
+            os.remove(alicia_channel)
+            os.remove(benito_channel)
+            os.remove(server_channel)
+        except FileNotFoundError:
+            pass
         return
          
 
@@ -100,8 +103,7 @@ def simular_intercambio():
                                        encrypted_text=encrypted_text,
                                        signature=signature)
 
-    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
-
+    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity)
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
     

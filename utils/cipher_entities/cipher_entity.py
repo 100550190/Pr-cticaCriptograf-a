@@ -66,19 +66,17 @@ class CipherEntity:
         if self._private_key:
             return self._private_key
         while True:
-            passphrase = getpass(f"{BLUE}[CONSULTA CONTRASEÑA EN SISTEMA OPERATIVO DE {self.name}]{RESET} ... ")
+            passphrase = getpass(f"{BLUE}### [CONSULTA CONTRASEÑA EN SISTEMA OPERATIVO DE {self.name.upper()}] ###{RESET} ... ")
             if passphrase:
                 self._private_key = passphrase.encode()
                 return passphrase.encode()
-            print(f"{RED}La contraseña no puede estar vacía{RESET}")
+            print(f"{RED}### [La contraseña no puede estar vacía] ###{RESET}")
 
     def generate_keys(self, id_entity) -> None:
         """
         Simula la creación de claves públicas y privadas. No lo hace la aplicación,
         es cada usuario o entidad la que la crea desde su sistema operativo.
         """
-
-
         passphrase = self.ask_passphrase()
 
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
@@ -124,7 +122,7 @@ class CipherEntity:
                 certificate = x509.load_pem_x509_certificate(f.read())
             return certificate
         except:
-            print(f"La entidad {self.name} no tiene un certificado")
+            print(f"{RED}### [La entidad {self.name} no tiene un certificado] ###{RESET}")
             return None
 
     def get_certificate_bytes(self, id_entity):
@@ -147,12 +145,13 @@ class CipherEntity:
         """
         La entidad carga su propia clave privada
         """
-
         passphrase = self.ask_passphrase()
-        with open(self.private_path_keys / f"{self.id_entity}.pem", "rb") as f:
-            private_key = serialization.load_pem_private_key(f.read(), passphrase)
-        return private_key
-    
+        try:
+            with open(self.private_path_keys / f"{self.id_entity}.pem", "rb") as f:
+                private_key = serialization.load_pem_private_key(f.read(), passphrase)
+            return private_key
+        except Exception as e:
+            raise ValueError(f"{RED}### [CONTRASEÑA DE ACCESO INCORRECTA] ###{RESET}")
     def session_key(self):
         """
         Una clave robusta de 256 bits que emplea el algoritmo
@@ -174,14 +173,15 @@ class CipherEntity:
         """
         Firmar un dato utilizando la clave privada.
         """
-        print(f"{BLUE}{self.name} está firmando un mensaje usando su clave privada, \nel esquema de padding RSA-PSS y la función de hash SHA-256{RESET}\n",)
+        print(f"{BLUE}{self.name} está firmando un mensaje usando su clave privada, \nel esquema de padding RSA-PSS y la función de hash SHA-256{RESET}", end=": ")
         client_private_k = self.get_own_key()
+
         secure_padding = padding.PSS(padding.MGF1(hashes.SHA256()),padding.PSS.MAX_LENGTH)
         hashed = hashes.SHA256()
 
         signed = client_private_k.sign(data,secure_padding,hashed)
         input("...")
-        print(f"{GREEN}### [El mensaje ha sido firmado correctamente] ###{RESET}")
+        print(f"{GREEN}### [ÉXITO] ###{RESET}")
         return signed
 
     def verify(self, data, signature, public_key) -> bool:
@@ -224,7 +224,8 @@ class CipherEntity:
         Verifica que si certificado ha caducado, si aún no ha entrado en vigor o si es válido
         """
         if self.name != "CA":
-            print(f"{BLUE}{self.name} está verificando la validez del certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}\n", end="")
+            print(f"{BLUE}{self.name} está verificando la validez del certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}", end=": ")
+            input("...")
         now = datetime.now(timezone.utc) # Se compara con el instante actual
         if certificate.not_valid_before_utc <= now <= certificate.not_valid_after_utc:
             return True
@@ -308,7 +309,7 @@ class CipherEntity:
         Verifica si un certificado ha sido revocado por la CA
         """
         print(f"{BLUE}{self.name} está verificando que el certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value} "
-              f"no esté revocado acudiendo a la CRL de la Autoridad de Certificado{RESET}", end="")
+              f"no esté revocado acudiendo a la CRL de la Autoridad de Certificado{RESET}", end=": ")
         input("...")
         try: # Por si acaso no existe el CRL aún, se hace try except
             with open(ca.private_path_certificate/"crl"/"crl.pem", "rb") as f:
@@ -333,7 +334,8 @@ class CipherEntity:
         Verifica que un certificado sea válido recurriendo a las funciones de verificación auxiliares
         """
         print(f"{BLUE}{self.name} está validando el certificado de {certificate.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}...")
-        print(f"{BLUE}\n### [COMIENZA CADENA DE VERIFICACIONES DE CERTIFICADO] ###{RESET}\n")
+        print(f"{BLUE}\n### [COMIENZA CADENA DE VERIFICACIONES DE CERTIFICADO] ###{RESET}")
+        input("...")
         self.cer_verify_signature(certificate, ca) # FIRMA
         input("...")
         print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
@@ -348,7 +350,6 @@ class CipherEntity:
             print(f"{RED}El certificado está caducado o no ha entrado en vigor.{RESET}")
             return False
         else:
-            input("...")
             print(f"\033[K{GREEN}### [ÉXITO] ###{RESET}")
 
         self.cer_verify_revoked(certificate, ca) # REVOCADO
@@ -374,10 +375,10 @@ class CipherEntity:
         """
         Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
         """
-        print(f"{BLUE}{self.name} está generando un CSR para soliticar un certificado{RESET}", end="")
+        print(f"{BLUE}{self.name} está generando un CSR para soliticar un certificado{RESET}", end=": ")
         input("...")
         private_key = self.get_own_key()
-        
+
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, self.name)]) # Establece el common name del certificado
 
         csr =   x509.CertificateSigningRequestBuilder().subject_name(subject # Añade el common name
@@ -391,7 +392,7 @@ class CipherEntity:
             try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo
                 self.cer_verify_revoked(self.get_certificate(self.id_entity), ca)
 
-                print(f"{RED}La entidad {self.name} ya tiene un certificado válido{RESET}")
+                print(f"{RED}### [La entidad {self.name} ya tiene un certificado válido] ###{RESET}")
             except:
                 return csr
 

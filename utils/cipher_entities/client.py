@@ -58,7 +58,7 @@ class Client(CipherEntity):
         encrypted_text = AESGCM(session_key).encrypt(nonce, json.dumps(event).encode("utf-8"), associated_data)
 
         input("...")
-        print(f"{GREEN}### [{self.name} ha encriptado el mensaje correctamente] ###{RESET}")
+        print(f"{GREEN}### [ÉXITO] ###{RESET}")
 
         return associated_data,nonce,encrypted_text,session_id
     
@@ -75,7 +75,7 @@ class Client(CipherEntity):
 
         session_key = pr_key.decrypt(encrypted_key, padd)
 
-        print(f"{GREEN}{self.name} ha desencriptado la clave de sesión correctamente.{RESET}")
+        print(f"{GREEN}### [ÉXITO] ### {RESET}")
 
         return session_key
 
@@ -97,8 +97,8 @@ class Client(CipherEntity):
         descifrado y la clave de sesión
         """
 
-        print(f"{BLUE}{self.name} está desencriptando el mensaje con la clave de sesión AES-GCM{RESET}")
-
+        print(f"{BLUE}{self.name} está desencriptando el mensaje con la clave de sesión AES-GCM{RESET}", end=": ")
+        input("...")
         if self.b64d(message["session_id"]) in self.prev_sessions:
             print(f"{RED}El mensaje había sido recibido previamente{RESET}")
             raise ValueError(f"{RED}### [Ataque de replicación] ###{RESET}")
@@ -127,7 +127,7 @@ class Client(CipherEntity):
             print(f"{RED}Clave pública inválida (el cifrado con la privada no funcionó).{RESET}")
             raise ValueError(f"{RED}### [ERROR EN RSA] ###{RESET}")
 
-        print(f"{GREEN}El mensaje ha sido desencriptado correctamente{RESET}")
+        print(f"{GREEN}### [MENSAJE DESCIFRADO EXITOSAMENTE] ###{RESET}")
 
 
         # Si todas las comprobaciones han funcionado, el ID de sesión es correcto y se puede conservar

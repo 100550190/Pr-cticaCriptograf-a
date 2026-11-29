@@ -22,15 +22,22 @@ public_channel = BASE_DIR / "public_channel" / "messages"
 public_channel.mkdir(parents=True, exist_ok=True)
 autoridad_global = CertificateAuthority() # Simula una CA real y confiable como en el mundo real.
 
+GREEN = "\033[32m"
+YELL = "\033[33m"
+BLUE = "\033[34m"
+BOLD = "\033[1m"
+RESET = "\033[0m"
+
 def simular_intercambio():
     # SE IGNORA EL PROCESO DE CREACIÓN DEL EVENTO Y SE ASUME QUE ALICIA YA HA PREPARADO
     # EL FORMULARIO A ENVIAR. LA INSTANCIACIÓN DE LOS CLIENTES CORRESPONDE A LOS USUARIOS
     # QUE TIENEN UNA SESIÓN INICIADA EN LA APLICACIÓN.
 
-    alicia = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
-    benito = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
+    alicia = Client("Benito", "d38b689d-eaff-42a8-8d11-0fdccba884f5")
+    benito = Client("Alicia", "f3309cf6-04b0-4df0-9d6d-29fd016560a4")
     server = Server() 
 
+    a,b = alicia.name,benito.name
     # RUTAS PÚBLICAS, SIMULANDO SU UBICACIÓN A TRAVÉS DEL INTERNET PARA ENVIAR LA INFORMACIÓN 
 
     alicia_channel = public_channel / f"{alicia.id_entity}.json"
@@ -81,7 +88,7 @@ def simular_intercambio():
     # ALICIA CREA EL EVENTO QUE QUIERE ENVIAR A BENITO, LO CIFRA CON LA CLAVE DE SESIÓN Y LO ENVÍA. DESPUÉS LE ENVÍA EL CERTIFICADO
     
     event_alicia = alicia.event_creation("A","2026-11-21 20:00", "Socorro PS") 
-    name_evento = input("(input Alicia) Decidiendo el nombre del evento: \n")
+    name_evento = input(f"(input {a}) Decidiendo el nombre del evento: \n")
     with open(alicia.private_path_app / "pending" / f"{name_evento}.json" , "w") as f:
         f.write(json.dumps(event_alicia))
         
@@ -104,7 +111,8 @@ def simular_intercambio():
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
     
-    print("\n########## [MENSAJE EN TRÁNSITO]: ##########\n")
+
+    print(f"\n{BOLD}{GREEN}###### [MENSAJE EN TRÁNSITO A SERVER]: ######\n{RESET}")
 
     ## EL SERVIDOR ESTÁ A LA ESPERA DE INTERCEPTAR UN MENSAJE EN EL CANAL PÚBLICO
     time.sleep(2)
@@ -131,9 +139,8 @@ def simular_intercambio():
     with open(benito_channel, "w") as f:
             f.write(json.dumps(public_message))
     
-    print("########## [MENSAJE EN TRÁNSITO DE SERVIDOR A BENITO]: ##########\n")
+    print(f"\n{BOLD}{GREEN}###### [MENSAJE EN TRÁNSITO DE SERVIDOR A {b.upper()}]: ######\n{RESET}")
 
-    
     # BENITO ESTÁ A LA ESPERA DE RECIBIR UN MENSAJE EN EL CANAL PÚBLICO  
     
     time.sleep(2)
@@ -173,19 +180,21 @@ def simular_intercambio():
             "message": benito.b64e(benito_encrypted)
           }
 
-    name_evento = input("(input Benito) Decidiendo el nombre del evento: \n")
+    name_evento = input(f"(input {b}) Decidiendo el nombre del evento: \n")
     with open(benito.private_path_app / "pending" / f"{name_evento}.json" , "w") as f:
         f.write(json.dumps(mensaje_recibido))
+    
+    print(f"\n{BOLD}{GREEN}###### [ACK EN TRÁNSITO A SERVER]: ######\n{RESET}")
 
-    print("########## [ACK EN TRÁNSITO A SERVER] ##########\n")
     with open(server_channel, "w") as f:
         f.write(json.dumps(event_session))
     time.sleep(2)
 
     with open(server_channel, "r") as f:
         ack_en_servidor = json.load(f)
+        
+    print(f"\n{BOLD}{GREEN}###### [ACK EN TRÁNSITO A {a.upper()}]: ######\n{RESET}")
 
-    print("########## [ACK EN TRÁNSITO A ALICIA] ##########\n")
     with open(alicia_channel, "w") as f:
         f.write(json.dumps(ack_en_servidor))
     time.sleep(2)
