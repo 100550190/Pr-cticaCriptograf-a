@@ -54,6 +54,7 @@ class CipherEntity:
         self.private_path_keys.mkdir(parents=True, exist_ok=True) # Comprobar que todos los directorios existen
         self.private_path_certificate.mkdir(parents=True, exist_ok=True)
         self.private_path_app.mkdir(parents=True, exist_ok=True)
+        self.public_path_keys.mkdir(parents=True, exist_ok=True)
 
         pending_events = self.private_path_app / "Pending"
         pending_events.mkdir(parents=True, exist_ok=True)
@@ -93,7 +94,7 @@ class CipherEntity:
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
 
-        with open(f"{self.public_path_keys}/{id_entity}.pem", "wb") as f:
+        with open(self.public_path_keys/f"{id_entity}.pem", "wb") as f:
             f.write(public_pem)
         with open(self.private_path_keys / f"{id_entity}.pem", "wb") as f:
             f.write(private_pem)
@@ -387,6 +388,10 @@ class CipherEntity:
                 ).sign(private_key, hashes.SHA256()) # Lo firma con la clave privada
         # Si no tiene certificado o el certificado que tiene ya no es válido, pide otro
         if not self.get_certificate(self.id_entity) or not self.cer_verify_validity(self.get_certificate(self.id_entity)):
+            return csr
+        cert = self.get_certificate(self.id_entity)
+        public_k = self.get_public_key()
+        if cert.public_key() != public_k: # Compara la clave pública del usuario y del certificado por si hubiera cambiado la clave pública
             return csr
         else:
             try: # Si tiene certificado válido, comprueba que no esté revocado para poder seguir usándolo

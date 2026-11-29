@@ -117,6 +117,7 @@ def simular_intercambio():
             print("El certificado de Alicia es bueno!!!")
     except ValueError as e:
         ### FALLA PORQUE EL CERTIFICADO ES FALSO
+        print(e)
         os.remove(server_channel)
         return
 
