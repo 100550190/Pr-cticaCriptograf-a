@@ -66,11 +66,11 @@ class CertificateAuthority(CipherEntity):
             decipher_only=False,), critical= True # Si la clave solo se puede usar para descifrar
         ).sign(ca_key, hashes.SHA256()) # Y por último lo firma con un hash y la llave privada
 
+        # Utilización de una passphrase para que la contraseña usada no esté expuesta
         passphrase = self.ask_passphrase()
         private_pem = ca_key.private_bytes(
                     encoding=serialization.Encoding.PEM,
                     format=serialization.PrivateFormat.PKCS8,
-                    ### cambiar password por una contraseña mucho más robusta
                     encryption_algorithm=serialization.BestAvailableEncryption(passphrase),)
         certificate_pem = ca_cert.public_bytes(
                     encoding=serialization.Encoding.PEM,)

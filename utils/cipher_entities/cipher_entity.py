@@ -80,13 +80,13 @@ class CipherEntity:
         """
         passphrase = self.ask_passphrase()
 
+        # Utilización de una passphrase para que la contraseña usada no esté expuesta
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         public_key = private_key.public_key()
 
         private_pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
-            ### cambiar password por una contraseña mucho más robusta
             encryption_algorithm=serialization.BestAvailableEncryption(passphrase),
         )
         public_pem = public_key.public_bytes(
@@ -157,10 +157,6 @@ class CipherEntity:
         """
         Una clave robusta de 256 bits que emplea el algoritmo
         AES con GCM como modo de operación.
-
-        IMPORTANTE: justificar por qué hemos escogido esto, es seguro??
-        es aleatorio??
-
         """
         print(f"{BLUE}{self.name} está generando una clave de sesión para AES-GCM{RESET}", end=": ")
         input("...")
@@ -214,7 +210,6 @@ class CipherEntity:
                 ca_cert.public_key().verify(cert.signature,
                 cert.tbs_certificate_bytes, # "tbs_certificate_bytes" son todos los datos del certificado firmados
                 padding.PKCS1v15(),cert.signature_hash_algorithm,) # Padding y algoritmo de hash usados en la firma
-                # print(f"-- La firma del certificado de {cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value} es válida --")
                 return True
             except InvalidSignature:
                 raise ValueError(f"{RED}\033[K ### [La firma del certificado de {cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value} "
@@ -257,7 +252,7 @@ class CipherEntity:
 
     def cer_verify_chain(self, certificate: x509.Certificate, c_a):
         """
-        Verifica que el certificado ha sido emitodo por la Autoridad de Certificado con un certificado válido
+        Verifica que el certificado ha sido emitido por la Autoridad de Certificación con un certificado válido
         """
 
         print(f"{BLUE}{self.name} está verificando la cadena de certificado del certificado de " 
@@ -376,7 +371,7 @@ class CipherEntity:
         """
         Genera una CSR (Certificate Signing Request), la envía a la CA y recibe una respuesta
         """
-        print(f"{BLUE}{self.name} está generando un CSR para soliticar un certificado{RESET}", end=": ")
+        print(f"{BLUE}{self.name} está generando un CSR para solicitar un certificado{RESET}", end=": ")
         input("...")
         private_key = self.get_own_key()
 
@@ -402,5 +397,4 @@ class CipherEntity:
                 return csr
 
 if __name__ == "__main__":
-    cipher = CipherEntity()
-    print(cipher.public_path)
+    pass

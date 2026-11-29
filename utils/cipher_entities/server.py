@@ -167,6 +167,4 @@ class Server(CipherEntity):
         return all(c.isalpha() or c in NAME_ALLOWED for c in name)
 
 if __name__ == "__main__":
-    # db = Database("users.db")
-    # db.create_tables()
-    print(BASE_DIR)
+    pass

@@ -92,7 +92,8 @@ def simular_intercambio():
     data = associated_data + encrypted_session_key + nonce + encrypted_text
     signature = alicia.sign_data(data)
 
-    # ESCENARIO DE CORRUPCIÓN, SE CONVIERTE A ARRAY, SE CAMBIA UN BYTE Y SE PASA AL MENSAJE
+    # ESCENARIO DE CORRUPCIÓN, SE CONVIERTE A ARRAY, 
+    # SE CAMBIA UN BYTE Y SE PASA AL MENSAJE
 
     corrupt = bytearray(encrypted_session_key)
     corrupt[0] ^= 0x01   # BYTE FLIP
@@ -105,7 +106,7 @@ def simular_intercambio():
                                               encrypted_text=encrypted_text,
                                               signature=signature)
 
-    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) ### TEMPORAL --> NO SE ME OCURRIA OTRA FORMA DE ENVIARLE EL CERTIFICADO A BENITO
+    message_alicia["certificate"] = alicia.get_certificate_bytes(alicia.id_entity) 
 
     with open(server_channel, "w") as f:
         f.write(json.dumps(message_alicia))
@@ -170,9 +171,10 @@ def simular_intercambio():
         os.remove(server_channel)
 
         return
+    
     # BENITO AHORA CIFRARÁ EL MENSAJE DE VUELTA...
     
-    # EL CÓDIGO SE OBVIA, PORQUE AQUÍ FINALIZA LA PRUEBA
+    # EL RESTO DEL INTERCAMBIO SE OBVIA, PORQUE AQUÍ FINALIZA LA PRUEBA
     
     print("\n ###### CORRUPCIÓN NO DETECTADA: PRUEBA FALLIDA #####")
     

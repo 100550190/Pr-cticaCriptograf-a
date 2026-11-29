@@ -87,7 +87,6 @@ def accept(filename):
 
 @app.route("/invitations/reject/<filename>", methods=["POST"])
 def reject(filename):
-    # only names that really are in PENDING (avoids ../)
     if filename in list_pending():
         (PENDING / filename).unlink()
     return redirect(url_for("invitations"))

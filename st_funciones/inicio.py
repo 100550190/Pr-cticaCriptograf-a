@@ -43,19 +43,19 @@ app = Flask(
     static_url_path="/styles",
 )
 
+# LOS SIGUIENTES TRES MÉTODOS SON RUTAS DE HTML QUE FLASK UTILIZA PARA REPRESENTAR
+# LA INTERFAZ CUANDO SE EJECUTA EL PROGRAMA O SE PULSAN OTROS BOTONES.
+
 @app.route("/", methods=["GET"])
 def index():
-    print("[index] GET / -> mostrando menu")
     return render_template("index.html")
 
 @app.route("/login", methods=["GET"])
 def login_page():
-    print("[login_page] GET /login -> mostrando formulario")
     return render_template("login.html")
 
 @app.route("/register", methods=["GET"])
 def register_page():
-    print("[register_page] GET /register -> mostrando formulario")
     return render_template("register.html")
 
 @app.route("/login", methods=["POST"])
@@ -138,7 +138,7 @@ def login():
 
     signature = alicia.sign_data(data)
 
-    # EL MENSAJE FINAL QUEDA LISTO, INCLUYENDO EL EVENTO Y TODA LA IFNORMACIÓN NECESARIA PARA DESCIFRAR
+    # EL MENSAJE FINAL QUEDA LISTO, INCLUYENDO EL EVENTO Y TODA LA INFORMACIÓN NECESARIA PARA DESCIFRAR
     # EL MENSAJE, ADEMÁS, SE AÑADE EL CERTIFICADO DE ALICIA PARA QUE EL SERVIDOR PUEDA COMPROBAR
     # QUE REALMENTE ES ELLA LA QUE ESTÁ INICIANDO LA COMUNICACIÓN Y NO ALGUIEN QUE LA SUPLANTA.
 
@@ -172,7 +172,7 @@ def login():
 
     mensaje_recibido = server.decrypt_message(public_message)
     
-    # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN!
+    # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN
     associated_data_s,nonce_s,encrypted_text_s,session_id_s = server.encrypt_message(session_key=session_key,
                                                                               id_receiver=alicia.id_entity,
                                                                                event=r'{"HTTPS": "RESPUESTA HTTPS EN FORMULARIO"}')
@@ -301,7 +301,7 @@ def sign_in():
 
     data = associated_data_a + encrypted_session_key + nonce_a + encrypted_text_a # Información completa del mensaje
 
-    # SE FIRMA EL MENSAJE CPOMPLETO PARA DETECTAR CUALQUIER MODIFICACIÓN
+    # SE FIRMA EL MENSAJE COMPLETO PARA DETECTAR CUALQUIER MODIFICACIÓN
     signature = user.sign_data(data)
 
     # "ALICIA" ENVÍA EL MENSAJE FINAL, QUE CONTIENE LA FIRMA, EL AAD, EL NÚMERO ALEATORIO
@@ -336,7 +336,7 @@ def sign_in():
 
     mensaje_recibido = server.decrypt_message(public_message)
 
-    # EL SERVIDOR AHORA CIFRARÁ EL MSENSAJE DE VUELTA, 
+    # EL SERVIDOR AHORA CIFRARÁ EL MENSAJE DE VUELTA, 
     # PERO SOLO A TRAVÉS DE LA CLAVE DE SESIÓN
     associated_data_s,nonce_s,encrypted_text_s,session_id_s = server.encrypt_message(session_key=session_key,
                                                                   id_receiver=user.id_entity,

@@ -1,14 +1,13 @@
 """
-El intercambio es la parte criptográfica de la aplicación. Simula lo que haría la app
-si estuviera realmente operativa en términos de seguridad.
+Esta simulación de corrupción se centra en demostrar que es imprescindible usar
+la clave pública del destinatario correcto para que este pueda descifrar la clave de sesión.
+En el intercambio se simula una situación en la que Alicia utiliza otra clave pública generada
+en el momento. Cuando el mensaje llegue a Benito, intentará descifrar la clave
+de sesión utilizando su clave primaria, pero no lo logrará porque el procedimiento ha sido incorrecto.
 
-El intercambio se simula entre dos usuarios (Alicia y Benito). Alicia quiere
-compartir un evento con Benito e invitarle a participar, de manera que el mensaje
-será cifrado haciendo uso de cifrado híbrido, firmas, certificados y métodos de autenticación
-para que pueda llegar hasta él. Finalmente, Benito aceptará de manera inmediata el mensaje, aunque
-en la vida real no deba ser así y pueda aceptarlo muy a posteriori.
-
+Comprobación: Benito no pudo descifrar el mensaje.
 """
+
 import json
 import os
 import time
@@ -71,6 +70,9 @@ def simular_intercambio():
         return
          
     # SE INTENTA UTILIZAR OTRA CLAVE PÚBLICA PARA CIFRAR EL MENSAJE
+    # EN LA GENERACIÓN DE LA CLAVE, POR MOTIVOS DE ATAQUE O POR ERROR,
+    # ALICIA GENERÓ UNA CLAVE NUEVA EN VEZ DE UTILIZAR LA DE BENITO.
+    
     benito_public_key = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key()
     
     # ALICIA CREA UNA CLAVE DE SESIÓN, LA ENCRIPTA Y LA FIRMA
