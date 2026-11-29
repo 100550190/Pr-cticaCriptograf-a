@@ -206,7 +206,7 @@ class CipherEntity:
             """
 
             print(f"{BLUE}{self.name} está verificando la firma del certificado de {cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value}{RESET}", end=": ")
-
+            input("...")
             ca_cert = ca.get_certificate(ca.id_entity) # Se carga el certificado de la CA
     
             try:

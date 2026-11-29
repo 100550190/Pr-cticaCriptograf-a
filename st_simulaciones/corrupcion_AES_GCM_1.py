@@ -160,7 +160,7 @@ def simular_intercambio():
                                                                   event=mensaje_a_enviar)
     
     corrupt = bytearray(associated_data)
-    corrupt[0] ^= 0x01   # APLICAR BYTE FLIP
+    corrupt[0] ^= 0x01   # APLICAR BYTE FLIP AL AAD
     associated_data = bytes(corrupt)
 
     data = associated_data + nonce + benito_encrypted
